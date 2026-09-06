@@ -10,7 +10,7 @@ Thai-first responsive classroom app. Ink-green, warm paper, lime accents; a quie
 - SQLite persistence, same-origin API, HttpOnly role-scoped session cookies, random room access keys. Student names are self-declared, not verified school identities. Teacher recovery key is shown only on creation.
 
 ## Delivery and limits
-Build and verify locally first. No deployment, commits or pushes have been requested. Prepare requirements, Render configuration and setup documentation. Persistent SQLite on Render needs a persistent disk. GitHub Pages alone cannot run this server.
+Build and verify locally first. On 2026-09-06, the user authorized pushing to kla2009k/Fusco_Focus and deployment. Paid hosting still requires a concrete cost approval. Persistent SQLite on Render needs a persistent disk. GitHub Pages alone cannot run this server.
 Do not claim attention detection, knowledge of outside applications, tamper-proof attendance or guaranteed delivery after the browser suspends. Live updates poll every 2 seconds. A stale heartbeat means unknown status even if the last reported state was hidden.
 
 ## Verification

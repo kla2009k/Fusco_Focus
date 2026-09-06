@@ -2,6 +2,15 @@
 
 Repository: https://github.com/kla2009k/Fusco_Focus
 
+## Status — 2026-09-06
+
+- Source code pushed to `main`.
+- 13 backend tests passed, including HTTPS sessions, origin checks and persistence.
+- All 11 pinned runtime packages checked with pip-audit: no known vulnerabilities reported at the time of this check.
+- Render creation form prepared in Singapore, using the 512 MB / 0.5 CPU compute selection, 1 GB disk, Python 3.14.3, the commands below and `/api/health`.
+- The displayed recurring base price is $7/month compute + $0.25/month disk = $7.25/month, before any applicable taxes or usage overages.
+- **No service has been created yet. Awaiting the user's storage/hosting-cost decision. There is no public app URL yet.**
+
 ## Release preparation
 
 - Python + Flask + Waitress application; no JavaScript build step.
