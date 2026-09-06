@@ -1,5 +1,5 @@
 import {$, api, badge, bindForm, connection, duration, empty, esc, icon, modal, shell, timeText, toast} from './ui.js';
-import {paintStrokes} from './writing.js';
+import {paintStrokes,paintPaper,loadWorksheet} from './ink.js';
 
 export async function startTeacher(code) {
   let state = await api(`/teacher/${code}`), filter = 'all', search = '', lastSignature = '';
@@ -66,8 +66,18 @@ export async function startTeacher(code) {
         const result = await api(`/teacher/${code}/work/${sid}/${aid}`);
         if(id !== requestId || !$('#review-content')) return;
         const w = result.work;
-        $('#review-content').innerHTML = !w ? empty('ยังไม่มีงานที่บันทึก','นักเรียนยังไม่ได้เริ่มเขียนใบงานนี้') : `<span class="status">${w.submittedAt?'ส่งงานแล้ว':'ฉบับร่าง · ยังไม่ได้ส่ง'}</span><p class="review-answer">${esc(w.text || '(ไม่มีคำตอบแบบพิมพ์)')}</p><canvas class="review-canvas" width="800" height="480" aria-label="ลายมือของนักเรียน"></canvas>${w.submittedAt?`<form class="review-form" id="feedback-form"><label>ความคิดเห็นถึงนักเรียน<textarea name="feedback" maxlength="2000">${esc(w.feedback)}</textarea></label><label>คะแนน (เต็ม 10)<input name="score" type="number" min="0" max="10" step="0.5" value="${w.score??''}"></label><button class="button primary" type="submit">บันทึกผลตรวจ</button></form>`:'<p class="muted">ตรวจและให้คะแนนได้เมื่อนักเรียนกดส่งงาน</p>'}`;
-        if(w) paintStrokes($('.review-canvas'), w.strokes);
+        $('#review-content').innerHTML = !w ? empty('ยังไม่มีงานที่บันทึก','นักเรียนยังไม่ได้เริ่มเขียนใบงานนี้') : `<span class="status">${w.submittedAt?'ส่งงานแล้ว':'ฉบับร่าง · ยังไม่ได้ส่ง'}</span><p class="review-answer">${esc(w.text || '(ไม่มีคำตอบแบบพิมพ์)')}</p><div id="review-pages"></div>${w.submittedAt?`<form class="review-form" id="feedback-form"><label>ความคิดเห็นถึงนักเรียน<textarea name="feedback" maxlength="2000">${esc(w.feedback)}</textarea></label><label>คะแนน (เต็ม 10)<input name="score" type="number" min="0" max="10" step="0.5" value="${w.score??''}"></label><button class="button primary" type="submit">บันทึกผลตรวจ</button></form>`:'<p class="muted">ตรวจและให้คะแนนได้เมื่อนักเรียนกดส่งงาน</p>'}`;
+        if(w) {
+          const pages=w.pages||[{paper:'grid',strokes:w.strokes}], host=$('#review-pages');
+          const image=await loadWorksheet(result.assignment.image).catch(()=>null);
+          if(id!==requestId||!host.isConnected)return;
+          pages.forEach((page,index)=>{
+            const label=document.createElement('p');label.textContent=`หน้า ${index+1} / ${pages.length}`;host.append(label);
+            const canvas=document.createElement('canvas'),ink=document.createElement('canvas');
+            canvas.width=ink.width=800;canvas.height=ink.height=480;canvas.className='review-canvas';canvas.setAttribute('aria-label',`ลายมือนักเรียน หน้า ${index+1}`);
+            paintPaper(canvas,page.paper,image);paintStrokes(ink,page.strokes);canvas.getContext('2d').drawImage(ink,0,0);host.append(canvas);
+          });
+        }
         if(w?.submittedAt) bindForm($('#feedback-form'), async data => { await api(`/teacher/${code}/feedback/${sid}/${aid}`, {feedback:data.feedback,score:data.score===''?null:Number(data.score)}); toast('ส่งผลตรวจให้นักเรียนแล้ว'); });
       } catch(error) { toast(error.message,true); }
     };

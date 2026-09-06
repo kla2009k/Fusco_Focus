@@ -8,6 +8,23 @@ from app import create_app
 
 
 class ClassroomTests(unittest.TestCase):
+    def test_notebook_pages_roundtrip_and_light_poll_excludes_ink(self):
+        self.room(); self.join()
+        aid = self.post(self.teacher, f'/api/teacher/{self.code}/assignments', {'title': 'Notebook', 'instructions': 'Write'}).json['id']
+        pages = [{'paper': 'grid', 'strokes': [{'color': '#ffcc00', 'width': 20, 'tool': 'highlight', 'points': [[10, 20], [60, 20]]}]}, {'paper': 'lined', 'strokes': []}]
+        result = self.post(self.student, f'/api/student/{self.code}/work/{aid}', {'text': 'Two pages', 'pages': pages, 'submit': True})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(result.json['work'].get('pages'), pages)
+        sid = self.snapshot()['students'][0]['id']
+        self.assertEqual(self.teacher.get(f'/api/teacher/{self.code}/work/{sid}/{aid}').json['work']['pages'], pages)
+        self.assertNotIn('pages', self.student.get(f'/api/student/{self.code}?light=1').json['works'][aid])
+
+    def test_notebook_rejects_invalid_page_data(self):
+        self.room(); self.join()
+        aid = self.post(self.teacher, f'/api/teacher/{self.code}/assignments', {'title': 'Notebook', 'instructions': 'Write'}).json['id']
+        for pages in [[], [{'paper': 'evil', 'strokes': []}], [{'paper': 'blank', 'strokes': []}]*21, [{'paper':'grid','strokes':[{'color':'#112233','width':3,'tool':'script','points':[[1,2]]}]}]]:
+            self.assertEqual(self.post(self.student, f'/api/student/{self.code}/work/{aid}', {'pages': pages}).status_code, 400)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.now = 1000.0

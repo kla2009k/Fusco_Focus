@@ -1,5 +1,5 @@
 import {$, api, badge, bindForm, connection, duration, empty, esc, icon, modal, shell, timeText, toast} from './ui.js';
-import {notebook} from './writing.js';
+import {notebookEditor} from './notebook-ui.js';
 import {arithmeticGame, calculator} from './tools.js';
 
 export async function startStudent(code) {
@@ -35,7 +35,7 @@ export async function startStudent(code) {
   const draftKey=()=>`fusco-draft:${code}:${state.me.id}:${currentId}`;
   function setSave(text,error=false){const el=$('#save-status');if(el){el.textContent=text;el.classList.toggle('error',error);}}
   const locked=()=>!state.room.active||!!state.works[currentId]?.submittedAt||submitting;
-  const content=()=>({text:$('#answer-text')?.value||'',strokes:ink?.strokes||[]});
+  const content=()=>({text:$('#answer-text')?.value||'',strokes:ink?.strokes||[],pages:ink?.pages||[{paper:'grid',strokes:[]}]});
   function preserveDraft(){if(!currentId||!dirty)return;try{localStorage.setItem(draftKey(),JSON.stringify(content()));}catch{setSave('พื้นที่สำรองเต็ม กรุณาบันทึกงาน',true);}}
   function changed(){if(locked())return;dirty=true;version++;preserveDraft();setSave('ยังไม่ได้บันทึก');clearTimeout(saveTimer);saveTimer=setTimeout(()=>save(false),800);}
   async function save(submit=false){
@@ -74,14 +74,9 @@ export async function startStudent(code) {
     const assignment=state.assignments.find(a=>a.id===aid), remote=state.works[aid];
     let work=remote||{text:'',strokes:[]};
     try{const draft=JSON.parse(localStorage.getItem(draftKey())||'null');if(draft&&typeof draft.text==='string'&&Array.isArray(draft.strokes)&&!remote?.submittedAt&&state.room.active){work=draft;dirty=true;toast('กู้คืนฉบับร่างที่ยังไม่ได้บันทึกแล้ว');}}catch{/* Ignore invalid local draft; the server copy remains available. */}
-    $('#editor-host').innerHTML=`<article class="editor"><header class="editor-top"><h2>${esc(assignment.title)}</h2><span class="save-indicator" id="save-status" role="status">${dirty?'กู้คืนฉบับร่างแล้ว':'บันทึกแล้ว'}</span></header><div class="paper"><div class="paper-number">WORKSHEET ${String(state.assignments.indexOf(assignment)+1).padStart(2,'0')} / FUSCO FOCUS</div><h3>ลองคิด ลองเขียน ในแบบของคุณ</h3><p class="instructions">${esc(assignment.instructions)}</p>${assignment.image?`<img class="assignment-image" src="${esc(assignment.image)}" alt="รูปโจทย์ประกอบใบงาน">`:''}<label class="answer-label" for="answer-text">คำตอบและวิธีทำ</label><textarea id="answer-text" class="answer-text" aria-label="พิมพ์คำตอบของคุณ" maxlength="15000" placeholder="เริ่มพิมพ์ความคิดของคุณตรงนี้…">${esc(work.text)}</textarea></div><div class="drawing-tools" role="group" aria-label="เครื่องมือเขียน"><button class="tool active" id="pen-tool" aria-label="ปากกา">${icon('pen')}ปากกา</button><button class="tool" id="eraser-tool" aria-label="ยางลบ">${icon('erase')}</button><span class="tool-divider"></span>${[['green','#244b40','เขียว'],['blue','#386fa4','น้ำเงิน'],['red','#bc5847','แดง'],['gold','#a78930','ทอง']].map(([c,hex,label])=>`<button class="color-choice color-${c} ${c==='green'?'active':''}" data-color="${hex}" aria-label="ปากกาสี${label}"></button>`).join('')}<input type="range" id="stroke-width" class="stroke-width" min="1" max="12" value="3" aria-label="ความหนาปากกา"><span class="tool-divider"></span><button class="tool" id="undo-tool" aria-label="ย้อนกลับ">${icon('undo')}</button><button class="tool" id="clear-tool">ล้าง</button></div><div class="canvas-wrap"><canvas id="ink-canvas" width="800" height="480" aria-label="พื้นที่เขียนด้วยปากกา ใช้ช่องพิมพ์ด้านบนเป็นทางเลือก"></canvas></div><div class="canvas-caption">A LITTLE SPACE FOR YOUR BIG IDEAS · เขียนด้วยปากกา นิ้ว หรือเมาส์</div><footer class="editor-bottom"><p>ฉบับร่างบันทึกอัตโนมัติ · ส่งแล้วแก้ไขไม่ได้</p><div class="page-actions"><button class="button small" id="save-manual">บันทึกตอนนี้</button><button class="button primary" id="submit-work">ส่งงานให้ครู ${icon('arrow')}</button></div></footer></article>`;
-    ink=notebook($('#ink-canvas'),work.strokes,changed,locked);
+    $('#editor-host').innerHTML=`<article class="editor"><header class="editor-top"><h2>${esc(assignment.title)}</h2><span class="save-indicator" id="save-status" role="status">${dirty?'กู้คืนฉบับร่างแล้ว':'บันทึกแล้ว'}</span></header><div class="paper"><div class="paper-number">WORKSHEET ${String(state.assignments.indexOf(assignment)+1).padStart(2,'0')} / FUSCO FOCUS</div><h3>ลองคิด ลองเขียน ในแบบของคุณ</h3><p class="instructions">${esc(assignment.instructions)}</p>${assignment.image?`<img class="assignment-image" src="${esc(assignment.image)}" alt="รูปโจทย์ประกอบใบงาน">`:''}<label class="answer-label" for="answer-text">คำตอบและวิธีทำ</label><textarea id="answer-text" class="answer-text" aria-label="พิมพ์คำตอบของคุณ" maxlength="15000" placeholder="เริ่มพิมพ์ความคิดของคุณตรงนี้…">${esc(work.text)}</textarea></div><div id="notebook-host"></div><footer class="editor-bottom"><p>ฉบับร่างบันทึกอัตโนมัติ · ส่งแล้วแก้ไขไม่ได้</p><div class="page-actions"><button class="button small" id="save-manual">บันทึกตอนนี้</button><button class="button primary" id="submit-work">ส่งงานให้ครู ${icon('arrow')}</button></div></footer></article>`;
+    ink=notebookEditor($('#notebook-host'),work,assignment,changed,locked);
     $('#answer-text').oninput=changed;
-    $('#pen-tool').onclick=()=>{ink.setMode('pen');$('#pen-tool').classList.add('active');$('#eraser-tool').classList.remove('active');};
-    $('#eraser-tool').onclick=()=>{ink.setMode('erase');$('#eraser-tool').classList.add('active');$('#pen-tool').classList.remove('active');};
-    document.querySelectorAll('[data-color]').forEach(b=>b.onclick=()=>{ink.setColor(b.dataset.color);document.querySelectorAll('[data-color]').forEach(c=>c.classList.toggle('active',c===b));$('#pen-tool').click();});
-    $('#stroke-width').oninput=e=>ink.setWidth(Number(e.target.value));
-    $('#undo-tool').onclick=()=>ink.undo();$('#clear-tool').onclick=()=>ink.clear();
     $('#save-manual').onclick=()=>save(false);
     $('#submit-work').onclick=async()=>{if(locked())return;submitting=true;updateControls();await save(true);submitting=false;updateControls();};
     updateControls();renderTabs();renderFeedback();beat();if(dirty)saveTimer=setTimeout(()=>save(false),800);
@@ -90,7 +85,7 @@ export async function startStudent(code) {
     if(!currentId)return;
     const submitted=!!state.works[currentId]?.submittedAt;
     $('#answer-text').readOnly=locked();
-    document.querySelectorAll('.drawing-tools button,.drawing-tools input').forEach(b=>b.disabled=locked());
+    ink?.sync();
     $('#submit-work').disabled=locked();$('#submit-work').textContent=submitted?'ส่งงานแล้ว':!state.room.active?'คาบเรียนจบแล้ว':submitting?'กำลังส่งงาน…':'ส่งงานให้ครู';
     $('#save-manual').disabled=locked();
   }

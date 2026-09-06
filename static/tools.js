@@ -1,25 +1,6 @@
 import {$, bindForm, modal} from './ui.js';
 
-export function calculator() {
-  modal('เครื่องคิดเลข', '<div class="calculator"><div class="calculator-display" id="calc-display" role="status">0</div><div class="calc-grid">'+['AC','±','%','÷','7','8','9','×','4','5','6','−','1','2','3','+','⌫','0','.','='].map(k=>`<button class="${['÷','×','−','+'].includes(k)?'operator':k==='='?'equals':''}" data-calc="${k}" aria-label="${k==='⌫'?'ลบตัวเลขล่าสุด':k}">${k}</button>`).join('')+'</div><p class="muted">คำนวณตามลำดับการกด · เครื่องมือภายในห้องเรียน</p></div>');
-  let display='0', stored=null, operator=null, fresh=false;
-  const result = () => { const a=stored,b=Number(display); return operator==='+'?a+b:operator==='−'?a-b:operator==='×'?a*b: b===0?NaN:a/b; };
-  const show = value => { display=Number.isFinite(value)?String(Number(value.toPrecision(12))):'คำนวณไม่ได้'; };
-  document.querySelectorAll('[data-calc]').forEach(button=>button.onclick=()=>{
-    const key=button.dataset.calc;
-    if(key==='AC'){display='0';stored=null;operator=null;fresh=false;}
-    else if(/^[0-9.]$/.test(key)){
-      if(fresh || display==='คำนวณไม่ได้'){display='0';fresh=false;}
-      if(key==='.'&&!display.includes('.'))display+='.';
-      else if(key!=='.'&&display.length<14)display=display==='0'?key:display+key;
-    } else if(key==='⌫'){display=display.length>1?display.slice(0,-1):'0';if(display==='-')display='0';}
-    else if(key==='±')show(-Number(display));
-    else if(key==='%')show(Number(display)/100);
-    else if(key==='='){if(operator!==null){show(result());operator=null;stored=null;fresh=true;}}
-    else {if(operator!==null&&!fresh)show(result());stored=Number(display);operator=key;fresh=true;}
-    $('#calc-display').textContent=display;
-  });
-}
+export {calculator} from './scientific.js';
 
 export function arithmeticGame() {
   modal('ฝึกคิดเลข · 5 ข้อสั้น ๆ', '<p class="game-note">ฝึกทบทวนในห้องเรียน ครูเห็นว่าคุณเปิดหน้าฝึกคิดเลข คะแนนนี้ไม่ใช่คะแนนส่งครู</p><div id="game-body"></div>');

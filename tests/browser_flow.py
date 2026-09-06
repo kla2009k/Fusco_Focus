@@ -9,6 +9,8 @@ from app import create_app
 from playwright.sync_api import sync_playwright, expect
 from werkzeug.serving import make_server
 import logging
+import io
+from PIL import Image
 logging.getLogger('werkzeug').setLevel(logging.ERROR)
 
 
@@ -18,7 +20,8 @@ def run():
         server = make_server('127.0.0.1', 0, app, threaded=True)
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
-        origin = f'http://127.0.0.1:{server.server_port}'
+        # An explicitly supplied owned deployment can run the same acceptance flow.
+        origin = sys.argv[1].rstrip('/') if len(sys.argv)>1 else f'http://127.0.0.1:{server.server_port}'
         try:
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
@@ -51,29 +54,85 @@ def run():
                 teacher.get_by_role('button', name='สร้างใบงาน', exact=True).first.click()
                 teacher.get_by_label('ชื่อใบงาน').fill('01 · สมการเชิงเส้น')
                 teacher.get_by_label('คำชี้แจง / โจทย์').fill('จงหาค่า x จากสมการ 2x + 4 = 12 พร้อมแสดงวิธีทำ')
+                fixture = io.BytesIO()
+                Image.new('RGB', (800, 480), '#eef3dd').save(fixture, format='PNG')
+                teacher.locator('#assignment-file').set_input_files({'name':'worksheet.png','mimeType':'image/png','buffer':fixture.getvalue()})
                 teacher.get_by_role('button', name='แจกใบงานให้นักเรียน').click()
                 expect(student.get_by_role('button', name='01 · สมการเชิงเส้น', exact=False)).to_be_visible(timeout=10000)
                 student.get_by_role('button', name='01 · สมการเชิงเส้น', exact=False).click()
                 student.get_by_label('พิมพ์คำตอบของคุณ').fill('2x = 8 ดังนั้น x = 4')
                 canvas = student.locator('#ink-canvas')
+                canvas.scroll_into_view_if_needed()
                 box = canvas.bounding_box()
                 student.mouse.move(box['x'] + 80, box['y'] + 60)
                 student.mouse.down()
                 student.mouse.move(box['x'] + 190, box['y'] + 100, steps=12)
                 student.mouse.up()
+                student.get_by_role('button', name='ย้อนกลับ', exact=True).click()
+                assert not canvas.evaluate('(c)=>c.getContext("2d").getImageData(0,0,800,480).data.some((n,i)=>i%4===3&&n>0)')
+                student.get_by_role('button', name='ทำซ้ำ', exact=True).click()
+                assert canvas.evaluate('(c)=>c.getContext("2d").getImageData(0,0,800,480).data.some((n,i)=>i%4===3&&n>0)')
+                student.get_by_role('button', name='ขยายพื้นที่เขียน', exact=True).click()
+                student.get_by_role('button', name='ขยายกระดาษ', exact=True).click()
+                expect(student.locator('#zoom-fit')).to_have_text('125%')
+                student.get_by_role('button', name='เลื่อนกระดาษ', exact=True).click()
+                box = canvas.bounding_box()
+                student.mouse.move(box['x']+250, box['y']+120)
+                student.mouse.down()
+                student.mouse.move(box['x']+80, box['y']+120, steps=10)
+                student.mouse.up()
+                assert student.locator('.notebook-viewport').evaluate('(e)=>e.scrollLeft') > 0
+                student.get_by_role('button', name='พอดีหน้าจอ', exact=True).click()
+                student.get_by_role('button', name='เส้นตรง', exact=True).click()
+                box = canvas.bounding_box()
+                student.mouse.move(box['x']+80, box['y']+120)
+                student.mouse.down()
+                student.mouse.move(box['x']+230, box['y']+120, steps=10)
+                student.mouse.up()
+                student.screenshot(path='artifacts/notebook-focus.png')
+                student.get_by_role('button', name='ยางลบ', exact=True).click()
+                student.mouse.click(box['x']+155, box['y']+120)
+                student.get_by_role('button', name='ย้อนกลับ', exact=True).click()
+                student.get_by_role('button', name='กลับหน้าห้อง', exact=True).click()
+                student.get_by_role('button', name='เพิ่มหน้ากระดาษ', exact=True).click()
+                expect(student.locator('#page-position')).to_have_text('2 / 2')
+                student.get_by_label('รูปแบบกระดาษ').select_option('lined')
+                student.get_by_role('button', name='ไฮไลต์', exact=True).click()
+                student.locator('[data-ink-color="#e4b62b"]').click()
+                canvas.scroll_into_view_if_needed()
+                box = canvas.bounding_box()
+                student.mouse.move(box['x'] + 60, box['y'] + 60)
+                student.mouse.down()
+                student.mouse.move(box['x'] + 180, box['y'] + 60, steps=10)
+                student.mouse.up()
+                student.get_by_role('button', name='หน้าก่อนหน้า', exact=True).click()
                 expect(student.locator('#save-status')).to_have_text('บันทึกแล้ว', timeout=10000)
+                saved = student_context.request.get(f'{origin}/api/student/{code}').json()
+                saved_work = next(iter(saved['works'].values()))
+                assert len(saved_work['pages']) == 2
+                assert saved_work['pages'][0]['paper'] == 'worksheet'
+                assert saved_work['pages'][0]['strokes'][-1]['tool'] == 'line'
+                assert len(saved_work['pages'][0]['strokes'][-1]['points']) == 2
+                assert saved_work['pages'][1]['strokes'][0]['tool'] == 'highlight'
                 student_context.set_offline(True)
                 student.get_by_label('พิมพ์คำตอบของคุณ').fill('2x = 8 ดังนั้น x = 4\nตรวจคำตอบ: 2(4) + 4 = 12')
                 expect(student.locator('#save-status')).to_contain_text('ยังไม่บันทึก', timeout=15000)
                 student_context.set_offline(False)
                 expect(student.locator('#save-status')).to_have_text('บันทึกแล้ว', timeout=15000)
                 student.reload()
+                expect(student.locator('#page-position')).to_have_text('1 / 2')
+                student.get_by_role('button', name='หน้าถัดไป', exact=True).click()
+                expect(student.get_by_label('รูปแบบกระดาษ')).to_have_value('lined')
+                with student.expect_download() as download:
+                    student.get_by_role('button', name='ดาวน์โหลดหน้านี้', exact=True).click()
+                download.value.save_as('artifacts/notebook-export.png')
                 expect(student.get_by_label('พิมพ์คำตอบของคุณ')).to_have_value('2x = 8 ดังนั้น x = 4\nตรวจคำตอบ: 2(4) + 4 = 12')
                 assert student.locator('#ink-canvas').evaluate('(c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data.some((n, i) => i % 4 === 3 && n > 0)'), 'Pen strokes disappeared after reload'
                 student.get_by_role('button', name='ส่งงานให้ครู', exact=True).click()
                 expect(student.get_by_role('button', name='ส่งงานแล้ว', exact=True)).to_be_visible()
                 teacher.get_by_role('button', name='ดูงานของ ต้นกล้า เลขที่ 12').click()
                 expect(teacher.locator('.review-answer')).to_contain_text('ตรวจคำตอบ: 2(4) + 4 = 12')
+                expect(teacher.locator('.review-canvas')).to_have_count(2)
                 teacher.get_by_label('ความคิดเห็นถึงนักเรียน').fill('แสดงวิธีทำได้ถูกต้อง')
                 teacher.get_by_label('คะแนน (เต็ม 10)').fill('10')
                 teacher.get_by_role('button', name='บันทึกผลตรวจ').click()
@@ -82,6 +141,11 @@ def run():
                 student.get_by_role('button', name='ขอให้ครูช่วย', exact=True).click()
                 expect(teacher.get_by_text('ขอความช่วยเหลือ', exact=True)).to_be_visible(timeout=10000)
                 student.get_by_role('button', name='เครื่องคิดเลข', exact=True).last.click()
+                student.get_by_label('นิพจน์คำนวณ').fill('sin(30)+sqrt(81)')
+                student.locator('[data-calc="="]').click()
+                expect(student.locator('#calc-display')).to_have_text('9.5')
+                student.screenshot(path='artifacts/scientific-calculator.png')
+                student.locator('[data-calc="AC"]').click()
                 student.locator('[data-calc="7"]').click()
                 student.locator('[data-calc="×"]').click()
                 student.locator('[data-calc="8"]').click()
@@ -118,6 +182,9 @@ def run():
                 for width in [320, 768, 1024, 1440]:
                     for page in [teacher, student]:
                         page.set_viewport_size({'width': width, 'height': 1000})
+                        if page.evaluate('document.documentElement.scrollWidth > innerWidth'):
+                            page.screenshot(path='artifacts/overflow.png', full_page=True)
+                            print(page.evaluate("Array.from(document.querySelectorAll('body *')).filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width})).slice(0,15)"))
                         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth'), f'Overflow at {width}'
                 student.set_viewport_size({'width': 390, 'height': 844})
                 student.screenshot(path=str(artifacts / 'student-mobile.png'), full_page=True)

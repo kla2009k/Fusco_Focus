@@ -9,7 +9,7 @@ Repository: https://github.com/kla2009k/Fusco_Focus
 - All 11 pinned runtime packages checked with pip-audit: no known vulnerabilities reported at the time of this check.
 - The user selected **Render Free**. The creation form uses Singapore, Free 512 MB / 0.1 CPU, no disk, Python 3.14.3 and `/api/health`.
 - Displayed base compute price: **$0/month**. Free-tier bandwidth/build/runtime limits still apply.
-- Deployment is being created; public endpoint verification is pending.
+- Live endpoint: https://fusco-focus.onrender.com/ (service `srv-daeloatbedkc73doon40`). Initial deployment and HTTPS classroom smoke check succeeded.
 
 ## Release preparation
 
@@ -25,7 +25,7 @@ Repository: https://github.com/kla2009k/Fusco_Focus
 
 The included `render.yaml` specifies a **Free web service with no persistent disk**, as explicitly selected by the user.
 
-SQLite is stored at `/tmp/fusco-focus/fusco.db`; `EPHEMERAL_DEMO=1` displays a visible warning in the app. This filesystem does not preserve classrooms across a Render restart, redeploy or idle spin-down. Do not use the deployment as the sole copy of real student work.
+SQLite is stored at `/tmp/fusco-focus/fusco.db`; `EPHEMERAL_DEMO=1` records this mode in the health API. The visible demo banner was removed at the user's request. This filesystem does not preserve classrooms across a Render restart, redeploy or idle spin-down. Do not use the deployment as the sole copy of real student work.
 
 ## Deploy through Render
 

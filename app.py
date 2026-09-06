@@ -61,6 +61,8 @@ def valid_strokes(strokes):
             abort(400, 'ข้อมูลปากกาไม่ถูกต้อง')
         width = stroke.get('width')
         points = stroke.get('points')
+        if stroke.get('tool', 'pen') not in ('pen', 'highlight', 'line'):
+            abort(400, 'ชนิดปากกาไม่ถูกต้อง')
         if type(width) not in (int, float) or not 1 <= width <= 40 or not isinstance(points, list) or not points:
             abort(400, 'ข้อมูลเส้นไม่ถูกต้อง')
         count += len(points)
@@ -70,6 +72,22 @@ def valid_strokes(strokes):
             if not isinstance(point, list) or len(point) != 2 or any(type(v) not in (int, float) or not math.isfinite(v) or not 0 <= v <= 1600 for v in point):
                 abort(400, 'ตำแหน่งปากกาไม่ถูกต้อง')
     return strokes
+
+
+def valid_pages(data):
+    pages = data.get('pages', [{'paper': 'grid', 'strokes': data.get('strokes', [])}])
+    if not isinstance(pages, list) or not 1 <= len(pages) <= 20:
+        abort(400, 'รองรับสมุด 1 ถึง 20 หน้า')
+    result, count = [], 0
+    for page in pages:
+        if not isinstance(page, dict) or page.get('paper') not in ('blank', 'lined', 'grid', 'dots', 'worksheet'):
+            abort(400, 'รูปแบบกระดาษไม่ถูกต้อง')
+        strokes = valid_strokes(page.get('strokes', []))
+        count += sum(len(s['points']) for s in strokes)
+        if count > 35000:
+            abort(400, 'สมุดเต็ม กรุณาลบบางเส้นก่อนบันทึก')
+        result.append({'paper': page['paper'], 'strokes': strokes})
+    return result
 
 
 def create_app(config=None):
@@ -232,7 +250,7 @@ def create_app(config=None):
     def student_state(room, student):
         light = request.args.get('light') == '1'
         assignments = [{k: v for k, v in a.items() if k != 'image'} | {'hasImage': bool(a['image'])} for a in room['assignments']] if light else room['assignments']
-        works = {aid: {k: v for k, v in w.items() if k not in ('text', 'strokes')} for aid, w in student['works'].items()} if light else student['works']
+        works = {aid: {k: v for k, v in w.items() if k not in ('text', 'strokes', 'pages')} for aid, w in student['works'].items()} if light else student['works']
         return jsonify(room=public_room(room), me=student_view(room, student, now()),
                        assignments=assignments, works=works,
                        events=[event_view(e, student, now()) for e in room['events'] if e['studentId'] == student['id']], serverTime=now())
@@ -308,7 +326,8 @@ def create_app(config=None):
             abort(409, 'คาบเรียนจบแล้ว ไม่สามารถแก้ไขงานได้')
         if previous.get('submittedAt'):
             abort(409, 'ส่งงานแล้ว ไม่สามารถแก้ไขได้')
-        student['works'][aid] = {'text': string(data, 'text', 15000, False), 'strokes': valid_strokes(data.get('strokes', [])),
+        pages = valid_pages(data)
+        student['works'][aid] = {'text': string(data, 'text', 15000, False), 'strokes': pages[0]['strokes'], 'pages': pages,
                                  'updatedAt': now(), 'submittedAt': now() if data.get('submit') else None,
                                  'feedback': '', 'score': None}
         return jsonify(ok=True, work=student['works'][aid])
