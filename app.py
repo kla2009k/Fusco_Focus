@@ -75,6 +75,7 @@ def valid_strokes(strokes):
 def create_app(config=None):
     app = Flask(__name__, static_folder='static')
     app.config.update(DATABASE=os.environ.get('DATABASE_PATH', str(ROOT / 'data' / 'fusco.db')),
+                      EPHEMERAL_DEMO=os.environ.get('EPHEMERAL_DEMO') == '1',
                       MAX_CONTENT_LENGTH=2_000_000, CLOCK=time.time,
                       PUBLIC_URL=(os.environ.get('PUBLIC_URL') or os.environ.get('RENDER_EXTERNAL_URL', '')).rstrip('/'))
     app.config.update(config or {})
@@ -170,7 +171,7 @@ def create_app(config=None):
 
     @app.get('/api/health')
     def health():
-        return jsonify(status='ok', app='Fusco Focus')
+        return jsonify(status='ok', app='Fusco Focus', ephemeralDemo=app.config['EPHEMERAL_DEMO'])
 
     @app.post('/api/rooms')
     def create_room():

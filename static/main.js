@@ -4,6 +4,12 @@ import {startStudent} from './student.js';
 
 const [route, rawCode] = location.pathname.split('/').filter(Boolean);
 const code = (rawCode || '').toUpperCase();
+api('/health').then(info => {
+  if (info.ephemeralDemo) {
+    $('#deployment-notice').hidden = false;
+    document.body.classList.add('free-demo');
+  }
+}).catch(() => {});
 async function start() {
   if (route === 'teacher' || route === 'student') {
     try { await (route === 'teacher' ? startTeacher(code) : startStudent(code)); return; }

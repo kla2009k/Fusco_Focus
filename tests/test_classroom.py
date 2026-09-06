@@ -184,6 +184,11 @@ class ClassroomTests(unittest.TestCase):
         self.assertEqual(client.post(f'/api/teacher/{code}/end', base_url=public, json={}, headers={'Origin': 'https://another.example'}).status_code, 403)
         self.assertIn('max-age=', response.headers['Strict-Transport-Security'])
 
+    def test_free_demo_discloses_temporary_storage(self):
+        demo = create_app(self.config | {'EPHEMERAL_DEMO': True}).test_client()
+        self.assertTrue(demo.get('/api/health').json.get('ephemeralDemo'))
+        self.assertFalse(self.teacher.get('/api/health').json.get('ephemeralDemo'))
+
 
 if __name__ == '__main__':
     unittest.main()

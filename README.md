@@ -74,13 +74,13 @@ Repository: [kla2009k/Fusco_Focus](https://github.com/kla2009k/Fusco_Focus)
 สถานะและขั้นตอนเผยแพร่จริงดูใน [DEPLOYMENT.md](DEPLOYMENT.md)
 
 - อัปโหลดเนื้อหาโฟลเดอร์นี้เป็น root ของ repository โดยไม่อัปโหลด `.venv`, `data`, `.env` หรือกุญแจครู
-- `render.yaml` เตรียม Python web service + persistent disk สำหรับ SQLite ไว้ ใช้ **แผนที่มีค่าใช้จ่าย** ตรวจสอบราคาใน Render ก่อนสร้างบริการ
+- `render.yaml` ใช้ **Render Free** ตามที่ผู้ใช้เลือก เป็นเดโมที่ใช้ฐานข้อมูลชั่วคราวและไม่มี persistent disk
 - Build: `pip install -r requirements.txt`; Start: `python run.py`; Health check: `/api/health`
-- ตั้ง `DATABASE_PATH=/var/data/fusco.db` และ mount disk ที่ `/var/data` ตามไฟล์ Blueprint
+- ตั้ง `DATABASE_PATH=/tmp/fusco-focus/fusco.db` และ `EPHEMERAL_DEMO=1` เพื่อแสดงข้อความเรื่องข้อมูลชั่วคราวในเว็บ
 - Render ให้ `RENDER_EXTERNAL_URL` ซึ่งแอปใช้สร้าง QR และตั้ง secure cookies อัตโนมัติ สำหรับ custom domain ให้กำหนด `PUBLIC_URL` เป็น HTTPS origin ที่ผู้ใช้เปิดจริง
 - รองรับเซิร์ฟเวอร์ instance เดียว ไม่รองรับการกระจาย SQLite ข้ามหลาย instance
 - GitHub Pages เป็น static hosting จึงรัน backend นี้ไม่ได้ ใช้ GitHub เก็บโค้ดและ Render รันเว็บ
-- ถ้าไม่ใช้ persistent disk ฐานข้อมูลบน Render จะหายเมื่อ restart/redeploy ควรใช้ persistent storage ก่อนรับงานจริง
+- ฐานข้อมูลบนแผนนี้จะหายเมื่อบริการพัก/restart/redeploy ใช้เพื่อสาธิตและทดลองเท่านั้น ก่อนรับงานจริงให้ย้ายไป persistent storage
 
 ## โครงสร้าง
 
