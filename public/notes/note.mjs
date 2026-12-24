@@ -338,7 +338,7 @@ function clearStrip(){
 }
 function setupStrip(){
   clearStrip();
-  if(!B.pages.some(p=>p.pdf))return;
+  if(B.pages.length<2 && !B.pages[0]?.pdf)return;
   flowBook=B;
   flowScale=0;
   el("position12").hidden=false;
@@ -405,6 +405,10 @@ function followScroll(){
     const mid=scroll.scrollTop+scroll.clientHeight/2-18;
     let i=0;
     while(i<B.pages.length-1&&mid>slots.get(B.pages[i]).top+B.pages[i].h*z+8)i++;
+    // At low zoom the midpoint can stay on a neighbour even at either end.
+    const max=scroll.scrollHeight-scroll.clientHeight;
+    if(max>2 && scroll.scrollTop<=1)i=0;
+    else if(max>2 && scroll.scrollTop>=max-1)i=B.pages.length-1;
     if(B.pages[i]!==P)page(i,false,true);
   },100);
 }
@@ -488,7 +492,7 @@ async function page(i,initial=false,fromScroll=false) {
     if(P)pageHistory.set(P,{undo,redo});
     if(initial || (!fromScroll && (slots.size!==B.pages.length || B.pages.some((p,k)=>slots.get(p)?.box!==strip.children[k])))){
       setupStrip();
-      if(localStorage.notePen===undefined)el("only").checked=!!flowing();
+      if(localStorage.notePen===undefined)el("only").checked=B.pages.some(p=>p.pdf);
     }else if(flowing())snapshot();
     P = B.pages[i];
     B.i = i;

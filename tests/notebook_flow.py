@@ -26,6 +26,18 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  def importfile(p,f):
   with p.expect_file_chooser() as fc:p.click('#restore')
   fc.value.set_files(str(f));p.wait_for_timeout(550)
+ c=b.new_context(viewport={'width':1366,'height':768});a=start(c);new(a)
+ draw(a);a.click('#add');ready(a);draw(a)
+ a.mouse.move(680,390)
+ for _ in range(16):a.mouse.wheel(0,-120);a.wait_for_timeout(20)
+ ready(a)
+ print('PC wheel up:',a.locator('#position12').inner_text(),a.locator('.pdfSlot').count(),flush=True)
+ assert a.locator('#position12').inner_text()=='1 / 2'
+ for _ in range(16):a.mouse.wheel(0,120);a.wait_for_timeout(20)
+ ready(a)
+ assert a.locator('#position12').inner_text()=='2 / 2' and db(a)==[[1,1]]
+ print('PASS two-way PC wheel across ordinary notebook pages with ink',flush=True)
+ c.close()
  c=b.new_context();a=start(c)
  source=Path(tmp)/'worksheet.pdf'
  with fitz.open() as sample:
@@ -46,6 +58,14 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  a.wait_for_selector('#position12:has-text("3 / 3")');ready(a)
  a.reload();openbook(a);assert db(a)==[[1,1,0]]
  assert a.locator('#position12').inner_text()=='3 / 3'
+ a.set_viewport_size({'width':1600,'height':1000})
+ for _ in range(6):a.click('#minus')
+ a.mouse.move(800,500)
+ for dy,expected in [(-2400,1),(2400,3)]:
+  a.mouse.wheel(0,dy)
+  a.wait_for_selector(f'#position12:has-text("{expected} / 3")');ready(a)
+  assert a.locator('#position12').inner_text()==f'{expected} / 3'
+ print('PASS PC zoomed-out PDF first and last page',flush=True)
  print('PASS continuous PDF wheel, zoom retained, per-page ink, last page and resume',flush=True)
  with a.expect_download() as dl:a.click('#export')
  result=Path(tmp)/'answer.pdf';dl.value.save_as(result)
