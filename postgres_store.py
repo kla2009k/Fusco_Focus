@@ -9,6 +9,7 @@ class PostgresStore:
         self.dsn = dsn
         with self.connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS fusco_rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS fusco_files (code TEXT, aid TEXT, pdf BYTEA NOT NULL, PRIMARY KEY(code,aid))')
 
     def connect(self):
         return psycopg.connect(self.dsn, connect_timeout=8)
@@ -26,6 +27,14 @@ class PostgresStore:
             room = json.loads(row[0]) if row else None
             yield room
             if write and room is not None:
+                upload = room.pop('_upload', None)
+                if upload:
+                    db.execute('INSERT INTO fusco_files(code,aid,pdf) VALUES (%s,%s,%s)', (code,*upload))
                 db.execute('UPDATE fusco_rooms SET data=%s WHERE code=%s',
                            (json.dumps(room,ensure_ascii=False),code))
 
+
+    def attachment(self, code, aid):
+        with self.connect() as db:
+            row = db.execute('SELECT pdf FROM fusco_files WHERE code=%s AND aid=%s',(code,aid)).fetchone()
+            return bytes(row[0]) if row else None

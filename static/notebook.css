@@ -4,3 +4,9 @@
 @media(max-width:768px){.ink-options{margin-left:0}.notebook-toolbar{gap:8px;padding:10px}.notebook-settings{gap:8px;padding:10px}.notebook-settings .pen-only{font-size:10px}.notebook-pages{padding:10px}.notebook-focus{inset:0;border-radius:0}.notebook-focus .notebook-viewport{max-height:55dvh}.notebook-hint{font-size:9px}.page-navigation{flex-wrap:wrap}.ink-swatch{width:20px;height:20px}.ink-width-label input{width:52px}}
 @font-face{font-family:Thai;src:url(/static/fonts/noto-thai-regular.ttf)}
 .editor-bottom>div{flex-wrap:wrap}
+
+.class-tools .filter-buttons{display:flex;flex-wrap:wrap}
+.lesson-file{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:15px 0;padding:15px;background:#e7f3ed;border-radius:14px;color:#285546}
+dialog.lesson-note[open]{display:flex;flex-direction:column;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;margin:0;background:white}
+.lesson-note header{display:flex;align-items:center;gap:12px;padding:7px 12px;background:#e7f3ed;color:#174638;font-size:13px}
+.lesson-note iframe{border:0;width:100%;flex:1;min-height:0}

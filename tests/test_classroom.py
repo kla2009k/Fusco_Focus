@@ -54,6 +54,23 @@ class ClassroomTests(unittest.TestCase):
     def snapshot(self):
         return self.teacher.get(f'/api/teacher/{self.code}').json
 
+    def test_private_pdf(self):
+        import io
+        self.room();self.join()
+        url=f'/api/teacher/{self.code}/assignments'
+        def upload(data):
+            return self.teacher.post(url,data={'title':'PDF','instructions':'Read','pdf':(io.BytesIO(data),'file.pdf')},headers={'X-Fusco-Focus':'1'})
+        self.assertEqual(upload(b'bad').status_code,400)
+        data=b'%PDF-1.7\n'+b'0'*2100000+b'%%EOF'
+        result=upload(data)
+        self.assertEqual(result.status_code,201)
+        path=f'/api/student/{self.code}/assignment/'+result.json['id']+'/pdf'
+        self.assertEqual(self.app.test_client().get(path).status_code,401)
+        r=self.student.get(path)
+        self.assertEqual(r.data,data)
+        self.assertEqual(r.headers['Cache-Control'],'no-store')
+        self.assertLess(len(self.student.get(f'/api/student/{self.code}?light=1').data),10000)
+
     def test_room_requires_private_teacher_access_and_explicit_disclosure(self):
         room = self.room()
         self.assertNotIn('key', json.dumps(self.app.test_client().get(f'/api/rooms/{self.code}').json))

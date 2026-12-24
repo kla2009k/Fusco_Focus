@@ -1149,7 +1149,7 @@ async function copyBook(b, sample=false, records=[]) {
 }
 on("pdfBook",()=>pick("application/pdf",f=>importPDF(f,null)));
 on("import",()=>pick("application/pdf",f=>importPDF(f,B)));
-async function importPDF(f,owner){
+async function importPDF(f,owner,lessonID=null){
   const control=el(owner?"import":"pdfBook");
   if(control.disabled)return;
   control.disabled=true;
@@ -1175,8 +1175,8 @@ async function importPDF(f,owner){
     }
     if(owner!==B || loading)throw Error("changed");
     if(!owner){
-      const book={id:id(),name:f.name.replace(/\.pdf$/i,"")||"PDF",cover:"#17604e",
-        folder:"ใบงาน PDF",pages:list,i:0,revision:0,updated:Date.now()};
+      const book={id:lessonID||id(),name:f.name.replace(/\.pdf$/i,"")||"PDF",cover:"#17604e",
+        folder:lessonID?"ใบงานจากครู":"ใบงาน PDF",pages:list,i:0,revision:0,updated:Date.now()};
       await db.transaction("rw",db.books,db.files,async()=>{
         await db.files.add({id:key,data});
         await db.books.add(book);
@@ -1403,7 +1403,36 @@ el("query").oninput = () => {
       .includes(el("query").value.toLowerCase());
 };
 await document.fonts.load("16px Thai");
-await library();
+const lesson=/^#lesson=([A-Z2-9]{6})\/([0-9a-f]{16})$/.exec(location.hash);
+if(window.parent!==window){
+  el("home").hidden=true;
+  document.querySelector("header a").removeAttribute("href");
+  window.finishLesson=async()=>{
+    if(loading||pid!==null){msg("รอให้จบการเขียนก่อน");return false;}
+    C.discardActiveObject();
+    while(pendingCommits)await lastSave;
+    return rescue.hidden;
+  };
+}
+if(lesson){
+  const [,code,aid]=lesson;
+  const endpoint="/api/student/"+code+"/assignment/"+aid;
+  try{
+    msg("กำลังเปิดใบงาน…");
+    const info=await fetch(endpoint,{cache:"no-store"});
+    if(!info.ok)throw Error();
+    const {assignment}=await info.json();
+    const key="class-"+code+"-"+aid;
+    if(await db.books.get(key))await open(key);
+    else {
+      const res=await fetch(endpoint+"/pdf",{cache:"no-store"});
+      if(!res.ok)throw Error();
+      const data=await res.blob();
+      if(data.size!==assignment.pdfSize)throw Error();
+      await importPDF(new File([data],assignment.title+".pdf",{type:"application/pdf"}),null,key);
+    }
+  }catch{msg("เปิดใบงานไม่ได้ ตรวจการเชื่อมต่อแล้วกลับห้องเพื่อลองใหม่");}
+}else await library();
 
 const jump = /^#book=([0-9a-f-]{36})$/.exec(location.hash);
 if(jump){

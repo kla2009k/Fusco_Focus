@@ -18,6 +18,12 @@ def migrate(source, dsn, apply=False):
             new.execute('INSERT INTO fusco_rooms (code,data) VALUES (%s,%s)',(code,data))
             if new.execute('SELECT data FROM fusco_rooms WHERE code=%s',(code,)).fetchone()[0] != data:
                 raise ValueError('round-trip mismatch')
+            for assignment in json.loads(data).get('assignments',[]):
+                if assignment.get('pdfSize'):
+                    pdf=old.execute('SELECT pdf FROM fusco_files WHERE code=? AND aid=?',(code,assignment['id'])).fetchone()
+                    if not pdf or len(pdf[0])!=assignment['pdfSize']:
+                        raise ValueError('missing worksheet PDF')
+                    new.execute('INSERT INTO fusco_files(code,aid,pdf) VALUES (%s,%s,%s)',(code,assignment['id'],pdf[0]))
             count += 1
         if not apply:
             new.rollback()

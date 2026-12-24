@@ -117,6 +117,8 @@ def create_app(config=None):
     def protect_mutations():
         if request.method != 'POST':
             return
+        if request.endpoint == 'assignment' and request.mimetype == 'multipart/form-data':
+            request.max_content_length = 22_000_000
         origin = request.headers.get('Origin')
         allowed = urlsplit(app.config['PUBLIC_URL']).netloc or request.host
         if origin and urlsplit(origin).netloc != allowed:
@@ -138,10 +140,12 @@ def create_app(config=None):
                     abort(429, 'ส่งคำขอบ่อยเกินไป กรุณารอสักครู่')
                 queue.append(stamp)
 
+    mount(app)
+
     @app.after_request
     def headers(response):
         response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['X-Frame-Options'] = 'DENY'
+        response.headers['X-Frame-Options'] = 'SAMEORIGIN' if request.path=='/notes/' else 'DENY'
         response.headers['Referrer-Policy'] = 'same-origin'
         response.headers['Content-Security-Policy'] = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
         if request.path.startswith('/api/'):
@@ -279,6 +283,17 @@ def create_app(config=None):
             abort(404, 'ไม่พบใบงาน')
         return jsonify(assignment=assignment, work=student['works'].get(aid))
 
+    @app.get('/api/student/<code>/assignment/<aid>/pdf')
+    @protected('student')
+    def worksheet_pdf(room, student, aid):
+        if not any(a['id']==aid and a.get('pdfSize') for a in room['assignments']):
+            abort(404)
+        data=store.attachment(room['code'],aid)
+        if not data:
+            abort(404)
+        return app.response_class(data,mimetype='application/pdf',
+            headers={'Content-Disposition':'attachment; filename="worksheet.pdf"'})
+
     @app.post('/api/student/<code>/presence')
     @protected('student', True)
     def presence(room, student):
@@ -316,9 +331,20 @@ def create_app(config=None):
             abort(409, 'คาบเรียนจบแล้ว')
         if len(room['assignments']) >= 20:
             abort(409, 'รองรับใบงานสูงสุด 20 ใบต่อคาบ')
-        data = body()
+        upload = None
+        if request.mimetype == 'multipart/form-data':
+            data = request.form
+            file = request.files.get('pdf')
+            upload = file.read(20_000_001) if file else b''
+            if len(upload)>20_000_000 or not upload.startswith(b'%PDF-') or b'%%EOF' not in upload[-4096:]:
+                abort(400, 'กรุณาเลือก PDF ที่สมบูรณ์ ขนาดไม่เกิน 20 MB')
+        else:
+            data = body()
         assignment = {'id': secrets.token_hex(8), 'title': string(data, 'title', 100),
                       'instructions': string(data, 'instructions', 5000), 'image': image_data(data.get('image', '')), 'createdAt': now()}
+        if upload:
+            assignment['pdfSize'] = len(upload)
+            room['_upload'] = (assignment['id'], upload)
         room['assignments'].append(assignment)
         return jsonify(assignment), 201
 
@@ -395,8 +421,6 @@ def create_app(config=None):
             view = event_view(event, students[event['studentId']], now())
             writer.writerow([safe(event['name']), time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(event['start'])), view['duration'], event['endReason'] or ('connection-unknown' if view['uncertain'] else 'ongoing'), safe(event['reason'])])
         return app.response_class('\ufeff' + stream.getvalue(), mimetype='text/csv', headers={'Content-Disposition': f'attachment; filename="fusco-focus-{room["code"]}.csv"'})
-
-    mount(app)
 
     @app.get('/classroom')
     @app.get('/join/<code>')

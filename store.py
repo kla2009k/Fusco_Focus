@@ -12,6 +12,7 @@ class Store:
         with closing(self.connect()) as db:
             db.execute('PRAGMA journal_mode=WAL')
             db.execute('CREATE TABLE IF NOT EXISTS rooms (code TEXT PRIMARY KEY, data TEXT NOT NULL)')
+            db.execute('CREATE TABLE IF NOT EXISTS fusco_files (code TEXT, aid TEXT, pdf BLOB NOT NULL, PRIMARY KEY(code,aid))')
             db.commit()
 
     def connect(self):
@@ -35,6 +36,9 @@ class Store:
             room = json.loads(row[0]) if row else None
             yield room
             if write and room is not None:
+                upload = room.pop('_upload', None)
+                if upload:
+                    db.execute('INSERT INTO fusco_files(code,aid,pdf) VALUES (?,?,?)', (code,*upload))
                 db.execute('UPDATE rooms SET data = ? WHERE code = ?', (json.dumps(room, ensure_ascii=False), code))
                 db.commit()
         except Exception:
@@ -42,3 +46,8 @@ class Store:
             raise
         finally:
             db.close()
+
+    def attachment(self, code, aid):
+        with closing(self.connect()) as db:
+            row = db.execute('SELECT pdf FROM fusco_files WHERE code=? AND aid=?',(code,aid)).fetchone()
+            return bytes(row[0]) if row else None

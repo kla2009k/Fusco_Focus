@@ -33,5 +33,6 @@ jobs:
         env:
           FUSCO_TEST_DSN: postgresql://postgres:ephemeral_ci_only@127.0.0.1:5432/test_fusco
       - run: python tests/notebook_flow.py
+      - run: python tests/lesson_pdf.py
       - run: python tests/browser_flow.py
       - run: python build_pages.py

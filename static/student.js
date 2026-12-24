@@ -8,7 +8,42 @@ export async function startStudent(code) {
   shell('student',code,state.room.name,state.me.name);
   $('#main').innerHTML=`<section class="page-heading"><div><div class="eyebrow">STUDENT WORKSPACE / MY NOTEBOOK</div><h1>วันนี้ มาเรียนรู้ด้วยกัน<span class="brand-dot">.</span></h1><p>${esc(state.me.name)} · ${esc(state.room.name)}</p></div><div class="page-actions"><button class="button" id="calculator-button">${icon('calculator')}เครื่องคิดเลข</button><button class="button lime" id="help-button">${icon('hand')}ขอให้ครูช่วย</button></div></section><div id="ended"></div><div class="student-layout"><section><div class="student-welcome">${icon('leaf')}<div><h2>พื้นที่ของทุกความคิด และทุกคำตอบ</h2><p>เลือกใบงาน เขียนในแบบของคุณ แล้วส่งให้ครูได้เลย</p></div></div><div class="assignment-tabs" id="assignment-tabs" aria-label="ใบงานในห้อง"></div><div id="editor-host"></div><div id="feedback"></div></section><aside class="right-stack"><section class="panel focus-panel"><div class="panel-body"><div class="focus-symbol">${icon('eye')}</div><h2>สถานะของฉัน</h2><p>คุณเห็นข้อมูลเดียวกับที่ครูเห็น<br>ระหว่างคาบเรียนนี้</p><div id="my-status"></div><dl class="focus-details" id="focus-details"></dl><p class="mini-help">การเปิดหน้าเรียนไม่ได้ยืนยันความตั้งใจ ระบบไม่เห็นหน้าจอหรือแอปอื่นของคุณ</p></div></section><section class="panel"><header class="panel-header"><h2>บันทึกระหว่างคาบ</h2>${icon('clock')}</header><div class="panel-body" id="my-events"></div><div class="panel-note">ออกไปดูข้อมูลประกอบ? ระบุเหตุผลให้ครูเข้าใจได้</div></section><section class="panel"><div class="panel-body"><h3>พักคิด แล้วลองคิดเลข</h3><p class="mini-help">โจทย์สั้น ๆ 5 ข้อ สำหรับฝึกสมองในห้องเรียน</p><button class="button full" id="game-button">${icon('game')}เริ่มฝึกคิดเลข</button></div></section></aside></div>`;
   const path = suffix=>`/student/${code}${suffix}`;
-  function pageName(){return tool || (currentId ? `ใบงาน: ${state.assignments.find(a=>a.id===currentId)?.title || 'สมุดของฉัน'}` : 'หน้าห้องเรียน');}
+  let notePanel=null;
+  function openNote(hash){
+    if(notePanel)return;
+    const panel=document.createElement('dialog');
+    panel.className='lesson-note';
+    panel.innerHTML='<header><button type="button" class="button small">← กลับห้องเรียน</button><span>สมุดในเครื่อง · ยังไม่ส่งให้ครู</span></header><iframe title="Fusco Note"></iframe>';
+    const frame=panel.querySelector('iframe');
+    frame.src='/notes/#'+hash;
+    panel.querySelector('span').textContent='กำลังเปิดสมุด…';
+    frame.onload=()=>{
+      const status=panel.querySelector('span');
+      const doc=frame.contentDocument;
+      if(!doc)return;
+      const check=()=>{
+        const share=doc.getElementById('share');
+        if(!panel.isConnected)return;
+        if(share && !share.disabled && !doc.querySelector('main').hidden){
+          status.textContent='สมุดในเครื่อง · ยังไม่ส่งให้ครู';return;
+        }
+        if(doc.getElementById('status')?.textContent.includes('ไม่ได้')){
+          status.textContent='เปิดสมุดไม่ได้ · กลับห้องเพื่อลองใหม่';return;
+        }
+        setTimeout(check,350);
+      };
+      check();
+    };
+    const close=async()=>{
+      const win=frame.contentWindow;
+      if(win?.finishLesson && !(await win.finishLesson()))return;
+      panel.close();panel.remove();notePanel=null;beat();refresh();
+    };
+    panel.querySelector('button').onclick=close;
+    panel.oncancel=e=>{e.preventDefault();close();};
+    document.body.append(panel);notePanel=panel;panel.showModal();beat();
+  }
+  function pageName(){return notePanel?'Fusco Note · ใบงานในคาบ':tool || (currentId ? `ใบงาน: ${state.assignments.find(a=>a.id===currentId)?.title || 'สมุดของฉัน'}` : 'หน้าห้องเรียน');}
   function beat(beacon=false) {
     if(!state.room.active)return;
     const payload={visible:document.visibilityState==='visible',seq:++seq,page:pageName().slice(0,120)};
@@ -79,9 +114,16 @@ export async function startStudent(code) {
     $('#answer-text').oninput=changed;
     $('#save-manual').onclick=()=>save(false);
     $('#submit-work').onclick=async()=>{if(locked())return;submitting=true;updateControls();await save(true);submitting=false;updateControls();};
+    if(assignment.pdfSize){
+      const banner=document.createElement('section');
+      banner.className='lesson-file';
+      banner.innerHTML='<button class="button primary" type="button" id="open-note">เปิด PDF ใน Fusco Note ↗</button><small>เก็บสำเนาในเครื่องส่วนตัว · เปิดซ้ำเพื่อเขียนต่อ · ส่งคำตอบในห้องเรียนแยกต่างหาก</small>';
+      banner.querySelector('button').onclick=()=>openNote('lesson='+code+'/'+aid);
+      $('#editor-host .instructions').after(banner);
+    }
     const copy=document.createElement('button');
     copy.type='button';copy.id='collect';copy.className='button small';
-    copy.textContent='เก็บลงสมุดส่วนตัว';
+    copy.textContent=assignment.pdfSize?'เก็บคำตอบจากห้องแยกเล่ม':'เก็บลงสมุดส่วนตัว';
     $('#save-manual').before(copy);
     copy.onclick=async()=>{
       if(!confirm('บันทึกสำเนาโจทย์ คำตอบ และผลตรวจไว้ในเบราว์เซอร์นี้เพื่อทบทวน? ใช้บนเครื่องส่วนตัวเท่านั้น สำเนาจะไม่ส่งกลับให้ครู'))return;
@@ -94,7 +136,7 @@ export async function startStudent(code) {
         const book=await collect(snapshot);
         const link=document.createElement('a');
         link.className='button small';link.href='/notes/#book='+book;
-        link.textContent='เปิดสำเนาในสมุด ↗';link.target='_blank';link.rel='noopener';
+        link.textContent='เปิดสำเนาในสมุด ↗';link.onclick=e=>{e.preventDefault();openNote('book='+book);};
         copy.parentElement?.querySelector('[data-last-copy]')?.remove();
         link.dataset.lastCopy='1';
         copy.after(link);

@@ -9,7 +9,7 @@ if __name__ == '__main__':
                 'DATABASE_PATH','EPHEMERAL_DEMO'):
         os.environ.pop(key, None)
     server = create_server(create_app(), host='127.0.0.1', port=8112, threads=8,
-                           max_request_body_size=2_000_000)
+                           max_request_body_size=22_000_000)
     print('Fusco 12 | http://127.0.0.1:8112/ | Ctrl+C to stop', flush=True)
     webbrowser.open('http://127.0.0.1:8112/')
     server.run()
