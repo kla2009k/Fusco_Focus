@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="th">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="manifest" href="/manifest.webmanifest" /><meta
+    name="theme-color"
+    content="#ffffff"
+  /><link rel="apple-touch-icon" href="icon192.png" /><title>
+    Fusco · Note • Unified 12</title
+  ><link rel="stylesheet" href="note.css" />
+  <link rel="stylesheet" href="v10.css"><script src="theme10.js"></script><script defer src="v/index.min.js"></script>
+  <script defer src="v/dexie.min.js"></script>
+  <script defer src="v/pdf-lib.min.js"></script>
+  <script type="module" src="note.mjs"></script>
+  <link rel="stylesheet" href="/app.css"><script src="/install.js"></script><body>
+<div id="rescue" hidden role="alert"><strong></strong><br>เก็บสำเนานี้ก่อนโหลดหน้าใหม่ แล้วเปิดไฟล์สำรองเป็นสมุดแยก<br><button type="button">ดาวน์โหลดสำเนา .fusco</button></div>
+    <header>
+      <a href="/">Fusco<span>.</span></a
+      ><button id="home">▦ สมุด</button>
+      <div id="tabs"></div>
+      <a id="roomLink" href="/" hidden>ห้องเรียน</a><small id="status">ในเครื่องนี้</small><button id="full">⛶</button>
+    </header>
+    <section id="library" hidden>
+      <p><a href="/" id="back5">← หน้าแรก</a>　<a href="/classroom">ห้องเรียน ↗</a></p><small>PERSONAL　 /　 12 · <span class='availability'>เตรียมเปิดออฟไลน์…</span></small>
+      <button data-switch style="float:right">☾ มืด</button><h1>สมุดของฉัน</h1><p><button class="primary" id="pdfBook">เปิด PDF เป็นสมุด</button> <button hidden id="sample5">＋ เปิดสมุดตัวอย่าง 5 หน้า</button></p>
+      <input id="query" placeholder="ค้นหาสมุด / โฟลเดอร์" /><button
+        id="install"
+        hidden
+      >
+        ติดตั้งเป็นแอป
+      </button>
+      <p>
+        จัดเก็บในเบราว์เซอร์นี้ ไม่ส่งให้ครูอัตโนมัติ ·
+        ใช้เครื่องส่วนตัวและสำรองไฟล์ก่อนล้างข้อมูล
+      </p>
+      <form id="newbook">
+        <input
+          id="title"
+          placeholder="ชื่อสมุด"
+          required
+          maxlength="80"
+        /><input id="folder" placeholder="เช่น ม.6/คณิต/เทอม 2" /><input
+          type="color"
+          id="cover"
+          value="#206659"
+          title="สีปก"
+        /><button class="primary">＋ สร้างสมุด</button
+        ><button type="button" id="restore">เปิดไฟล์สำรอง</button>
+      </form>
+      <div id="books"></div>
+    </section>
+    <main hidden>
+      <div id="toolrow">
+        <button
+          id="help3"
+          title="เครื่องมือทั้งหมด"
+          aria-label="เครื่องมือทั้งหมด"
+        >
+          ☷
+        </button>
+        <nav id="tools"></nav>
+        <button id="studyBtn">ศึกษา</button><button id="theme" title="สลับโหมดกลางคืน">◐</button>
+      </div>
+      <nav id="options">
+        <b id="chosen"></b
+        ><input type="color" id="color" value="#213e56" /><input
+          type="range"
+          min="1"
+          max="16"
+          value="3"
+          id="size"
+        /><button id="fav">☆ จำชุด</button><span id="presets"></span
+        ><label><input type="checkbox" id="only" />ปากกาเท่านั้น</label
+        ><label><input type="checkbox" id="snap" />ค้างเพื่อจัดรูป</label
+        ><select id="paper">
+          <option value="grid">ตาราง</option>
+          <option value="line">บรรทัด</option>
+          <option value="dot">จุด</option>
+          <option value="blank">เปล่า</option>
+          <option value="wide">บรรทัดกว้าง</option>
+          <option value="pdf" disabled>PDF</option></select
+        ><label id="angle" hidden
+          ><input type="checkbox" id="lockangle" />ล็อก 15°</label
+        ><button id="import">＋ PDF</button
+        ><button id="share">เลือกหน้า</button
+        ><button id="export">ส่งออก PDF ทั้งเล่ม</button
+        ><button id="backup">สำรอง</button
+        ><button id="versions">ประวัติ</button>
+      </nav>
+      <div id="workspace">
+        <aside></aside>
+        <div id="scroll">
+          <div id="sheet">
+            <canvas id="bg"></canvas>
+            <div id="tiles"></div>
+            <canvas id="ink"></canvas><canvas id="live"></canvas>
+          </div>
+        </div>
+        <section id="reference" hidden>
+          <nav>
+            <button id="prev">‹</button><span id="num"></span
+            ><button id="next">›</button><button id="cut">ตัดโจทย์</button
+            ><button id="close">×</button>
+          </nav>
+          <canvas id="ref"></canvas>
+        </section>
+      </div>
+      <footer>
+        <button id="side">☰</button><button id="add">＋ A4</button
+        ><button id="land">＋ แนวนอน</button><button id="dup">สำเนา</button
+        ><button id="up">← ย้าย</button><button id="down">ย้าย →</button
+        ><button id="mark">☆</button><button id="trash">ลบหน้า</button
+        ><button id="split">เทียบหน้า</button
+        ><button id="window">ขยายเขียน</button><button id="minus">−</button
+        ><button id="fit">100%</button><button id="plus">＋</button
+        ><small id="perf"></small>
+      </footer>
+      <canvas id="lens" hidden width="900" height="220"></canvas>
+    </main>
+    <input hidden type="file" id="file" />
+    <dialog>
+      <button id="dclose">ปิด</button>
+      <div id="history"></div>
+    </dialog>
+  <dialog id="packet" aria-labelledby="packetTitle">
+      <small id="mode5">FUSCO　 /　 PDF ในเครื่อง</small>
+      <h2 id="packetTitle">เลือกหน้าสำหรับครู</h2>
+      <div id="chooseStep">
+        <label for="destination">จำลองปลายทาง · ไม่มีการส่งจริง</label>
+        <select id="destination">
+          <option value="">เลือกห้องและงาน</option>
+          <option>ม.6/1 · คณิตศาสตร์ · ครูเมย์ · สมการชุด A</option>
+          <option>ม.6/2 · คณิตศาสตร์ · ครูนนท์ · สมการชุด B</option>
+        </select>
+        <p>เลือกได้ถึง 10 หน้า เรียงตามสมุดเสมอ</p>
+        <div id="choices"></div>
+      </div>
+      <div id="proofStep" hidden>
+        <strong id="targetLabel"></strong>
+        <p>ตรวจทุกภาพ รวมถึงชื่อและข้อความส่วนตัวที่มองเห็น แตะภาพเพื่อขยาย</p>
+        <div id="proof"></div>
+        <label><input type="checkbox" id="approve"> ตรวจหน้าและปลายทางแล้ว</label>
+      </div>
+      <p id="packetInfo" role="status"></p>
+      <div class="actions">
+        <button id="shareCancel">ยกเลิก</button>
+        <button id="editCopy" hidden>ย้อนกลับ</button>
+        <button id="review" disabled>ดูตัวอย่าง</button>
+        <button id="send5" hidden disabled>ส่งเข้าห้อง</button>
+        <button id="confirmCopy" hidden disabled>ดาวน์โหลด PDF</button>
+      </div>
+    </dialog>
+  <dialog id="study10" class="box10"><button class="x10" id="closeStudy">ปิด</button><h2>ผู้ช่วยการเรียน</h2>
+ <div class="bar10"><button id="read10">อ่านต่อเนื่อง</button><button id="stars10">หน้าติดดาว</button><button id="outline10">สารบัญ PDF</button></div>
+ <input id="find10" placeholder="ค้นหาข้อความที่พิมพ์หรือข้อความใน PDF"><div class="bar10"><button id="search10">ค้นหาทุกหน้า</button><button id="summary10">สรุปหน้าปัจจุบัน</button><button id="cards10">สร้างบัตรคำ</button></div>
+ <div class="bar10"><button id="extract10">คัดข้อความต้นฉบับ</button><button id="ocr10">อ่านข้อความจากภาพ · Windows OCR</button></div>
+<div id="ocrBox10" hidden><label>ข้อความที่อ่านได้ · ตรวจและแก้ก่อนใช้<textarea rows="6" id="raw10"></textarea></label><button id="transfer10">ใช้บรรทัดที่มี = ฝึกสมการ</button></div>
+<div id="results10"></div>
+ <details><summary>ตั้งค่าปากกาและกระดาษ</summary>
+ <label><input type="checkbox" id="noInvert10"> ใช้สีกระดาษต้นฉบับแม้เปิดโหมดมืด</label>
+ <label>ความนิ่งของเส้น <span id="steady10Val"></span><input id="steady10" type="range" value="18" min="0" max="90"></label>
+ <label>ความเรียบของเส้น <span id="smooth10Val"></span><input id="smooth10" type="range" value="45" min="0" max="100"></label>
+ <label>การตอบสนองแรงกดปากกาหมึกซึม <span id="thin10Val"></span><input id="thin10" type="range" value="65" min="0" max="100"></label></details>
+ <details><summary>อ่านเลขลายมือ · โมเดลในเครื่อง</summary><p>เขียนเลข 0–9 เพียงตัวเดียวกลางช่อง โมเดลทดลองอาจทายผิด</p><canvas id="digitPad" width="224" height="224"></canvas>
+ <div class="bar10"><button id="guess10">อ่านตัวเลข</button><button id="erase10">ล้าง</button></div><p id="digitAnswer"></p></details>
+ <details><summary>ฝึกสมการและตรวจทีละบรรทัด</summary><p>รูปแบบ ax + b = c เช่น 2x - 7 = 11 แล้วขึ้นบรรทัดใหม่เพื่อแสดงวิธีทำ</p><textarea rows="4" id="steps10">2x - 7 = 11
+2x = 18
+x = 9</textarea><div class="bar10"><button id="check10">ตรวจวิธีทำ</button><button id="random10">โจทย์ใหม่</button></div><p id="hint10"></p></details>
+ <details id="vault10"><summary>สำเนาส่วนตัวบนเซิร์ฟเวอร์ในเครื่อง</summary><p>บันทึกทั้งเล่มรวม PDF ลงฐาน V10 เฉพาะบัญชี ไม่ใช่การส่งครู เลือกชื่อช่องเดียวกันเพื่อเรียกคืนจากอีกโปรไฟล์</p>
+ <input id="slot10" maxlength="80" placeholder="ชื่อช่องสำรอง"><div class="bar10"><button id="push10">สำรองทั้งเล่ม</button><button id="pull10">ดึงเป็นเล่มใหม่</button></div><p id="vaultMsg"></p></details>
+ </dialog></body>
+</html>

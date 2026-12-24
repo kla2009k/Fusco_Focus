@@ -79,6 +79,30 @@ export async function startStudent(code) {
     $('#answer-text').oninput=changed;
     $('#save-manual').onclick=()=>save(false);
     $('#submit-work').onclick=async()=>{if(locked())return;submitting=true;updateControls();await save(true);submitting=false;updateControls();};
+    const copy=document.createElement('button');
+    copy.type='button';copy.id='collect';copy.className='button small';
+    copy.textContent='เก็บลงสมุดส่วนตัว';
+    $('#save-manual').before(copy);
+    copy.onclick=async()=>{
+      if(!confirm('บันทึกสำเนาโจทย์ คำตอบ และผลตรวจไว้ในเบราว์เซอร์นี้เพื่อทบทวน? ใช้บนเครื่องส่วนตัวเท่านั้น สำเนาจะไม่ส่งกลับให้ครู'))return;
+      copy.disabled=true;
+      try{
+        const result=state.works[aid];
+        const snapshot=structuredClone({...content(),title:assignment.title,instructions:assignment.instructions,
+          image:assignment.image,feedback:result?.feedback,score:result?.score,subject:state.room.name});
+        const {collect}=await import('./collect.js');
+        const book=await collect(snapshot);
+        const link=document.createElement('a');
+        link.className='button small';link.href='/notes/#book='+book;
+        link.textContent='เปิดสำเนาในสมุด ↗';link.target='_blank';link.rel='noopener';
+        copy.parentElement?.querySelector('[data-last-copy]')?.remove();
+        link.dataset.lastCopy='1';
+        copy.after(link);
+        copy.textContent='เก็บสำเนาใหม่';
+        copy.disabled=false;
+        toast('เก็บลงคลังในเครื่องแล้ว • การส่งงานให้ครูยังต้องกดส่งแยก');
+      }catch{copy.disabled=false;toast('เก็บสำเนาไม่สำเร็จ ตรวจพื้นที่และการเชื่อมต่อ แล้วลองใหม่',true);}
+    };
     updateControls();renderTabs();renderFeedback();beat();if(dirty)saveTimer=setTimeout(()=>save(false),800);
   }
   function updateControls(){

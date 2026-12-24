@@ -1,0 +1,1 @@
+export async function api(){throw Error("รุ่นส่วนตัวไม่มีบริการห้องเรียน")}

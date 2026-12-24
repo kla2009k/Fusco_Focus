@@ -1,0 +1,75 @@
+:root{color-scheme:light;--page:#fff;--text:#19263f;--muted:#576986;--line:#dfe5ef;--soft:#f4f7fc;--active:#e8f0ff;--accent:#235dde;--solid:#215eda;--desk:#e9edf4;--shadow:0 5px 20px #10295609;--alert:#a83e28}
+:root[data-theme=dark]{color-scheme:dark;--page:#191d27;--text:#eef3ff;--muted:#b3bfd3;--line:#363f51;--soft:#222938;--active:#223d70;--accent:#95baff;--solid:#3166d4;--desk:#0d111a;--shadow:0 6px 24px #0002;--alert:#ffa58b}
+html body,html body.night,body header,body :is(nav,aside,footer,form,#toolrow,dialog,#packet),body.night :is(nav,aside,footer,form,#toolrow,dialog,#packet),body :is(#login,.metric,.row){background:var(--page);color:var(--text);border-color:var(--line)}
+body header{border-bottom:1px solid var(--line)}body header a,body header b,body header span,body header b span,body header a span,body a,body #back5,body #chosen,body.night #chosen{color:var(--accent)}
+body #who{color:var(--text)}body :is(#missing,#subtitle,footer,#receipt,#redTools p,small,#status){color:var(--muted)}
+body :is(input,textarea,select,button,.ghost,#leave,#toolrow>button),body.night :is(button,#toolrow>button){background:var(--page);color:var(--text);border-color:var(--line);accent-color:var(--accent)}
+body :is(button,input,textarea,select):focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+body button:hover,body.night button:hover,body button.row:hover{background:var(--soft);color:var(--accent)}
+body :is(button.active,#share,#sample5),body.night button.active,body #packet button[aria-pressed=true]{background:var(--active);color:var(--accent);outline-color:var(--accent);box-shadow:none}
+body :is(button.primary,.button,#enter button,#saveTask,#accountGo,#review5 [value=graded]),body #packet :is(#review,#confirmCopy,#send5){color:white;background:var(--solid);border-color:transparent}
+body :is(#options,#reference,#paper5),body.night #options{background:var(--soft);color:var(--text)}
+body #workspace,body.night #workspace{background:var(--desk)}
+body #sheet{box-shadow:0 3px 18px #0a1c3929}
+body.night #sheet,body.night #ref,body.night #lens{filter:invert(1) hue-rotate(180deg)}
+body .metric,body .metric:first-child{background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+body .metric strong{color:var(--text)}body .metric:first-child strong{color:var(--accent)}
+body #login{margin:5vh auto;max-width:600px;box-shadow:var(--shadow)}
+body #login h1{letter-spacing:-1.2px}body #login>small{color:var(--accent)}body #login hr{border-color:var(--line)}
+body :is(#status5,#error5,.warn){color:var(--alert)}
+body #toolrow,body footer,body #options{border-color:var(--line)}
+body #paper5 button{color:#1b2944}
+body article>button:first-child{color:white;box-shadow:var(--shadow)}
+body #library{padding:24px;max-width:1120px;margin:auto}
+body #newbook{display:flex;gap:9px;flex-wrap:wrap;border-radius:16px;padding:16px;background:var(--soft)}
+body #newbook input:not([type=color]){min-width:120px;flex:1}
+body #library h1{font-size:30px;letter-spacing:-1px}
+body .bar10{display:flex;align-items:center;flex-wrap:wrap;gap:9px;margin:16px 0}
+body .bar10>*{max-width:100%}
+body .bar10 button,body .bar10 select,body [data-switch],body #leave{font:14px Thai,system-ui;padding:8px 12px;border:1px solid var(--line);border-radius:10px}
+body #login .bar10{margin:10px 0}
+body .bar10 select{min-width:120px;max-width:min(100%,320px);text-overflow:ellipsis}
+body .bar10 button:hover,body [data-switch]:hover{background:var(--active);color:var(--accent)}
+body dialog.box10{width:min(660px,95vw);max-height:92dvh;overflow:auto;padding:22px;border:1px solid var(--line);border-radius:20px}
+.box10::backdrop{background:#0d204e55}
+.box10 h2{margin:0 0 14px}
+.box10 label{display:block;margin:10px 0}
+.box10 :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;min-width:0;padding:9px 12px;margin-top:4px;border:1px solid var(--line);border-radius:10px;font:inherit;cursor:text}
+.box10 button{border:1px solid var(--line);padding:9px 13px;border-radius:10px;white-space:normal}
+.box10 form{display:block;padding:0}
+.box10 p,#intro10,#queue10{white-space:pre-line;overflow-wrap:anywhere;font-size:14px;line-height:1.7;color:var(--muted)}
+.box10 .x10{float:right;padding:5px 12px}
+#digitPad{display:block;width:168px;height:168px;touch-action:none;background:white;border:1px solid #ced6e6;border-radius:14px}
+#results10 button{display:block;width:100%;text-align:left;margin:6px 0;overflow-wrap:anywhere}
+#results10 img{display:block;width:100%;margin:8px auto}
+#study10 summary{color:var(--accent);font-size:16px}
+#paperNote{color:var(--muted);font-size:13px}
+#intro10{margin-top:10px}
+#personal{font-weight:bold}
+#login details{padding:13px 0;border-top:1px solid var(--line)}
+#login summary{cursor:pointer;font-size:15px}
+#account10{display:grid;gap:9px;padding:12px 0}
+#account10 input{width:100%;min-width:0}
+body #status5:empty{margin:0}
+body #roombar{margin:0 0 22px}
+body .pill{color:#844e04}body .graded{color:#0c5c36}body .returned{color:#424680}
+body .metric{border-radius:15px}
+body .row{border-radius:12px}
+body #roomLink{color:var(--accent)}
+body #toolrow #studyBtn{font:14px Thai;white-space:nowrap;color:var(--accent)}
+@media(max-width:600px){body #library{padding:14px}body #roombar{gap:6px}body #roombar select{max-width:100%;width:100%}body [data-switch],body #leave{padding:6px 8px;font-size:13px}body header div{gap:7px}body #who{max-width:110px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}body #tabs{min-width:0}body #toolrow #studyBtn{font-size:12px;padding:4px}body #options{justify-content:flex-start}body #status{font-size:11px}body #newbook{padding:9px}body #roomLink{font-size:11px}body #home{font-size:12px}}
+body.paperLight #sheet,body.paperLight #lens,body.paperLight #ref{filter:none}
+body.night:not(.paperLight) aside img,body.night:not(.paperLight) #results10 img{filter:invert(.93) hue-rotate(180deg)}
+body.night:not(.paperLight) #sheet,body.night:not(.paperLight) #lens,body.night:not(.paperLight) #ref{filter:invert(.93) hue-rotate(180deg)}
+body #teacherNotes{font-size:14px;text-decoration:none;padding:7px 11px;border-radius:10px;background:var(--active)}
+body #personal{display:inline-block;margin:14px 0 0}
+body #toolrow #theme{padding:0;width:40px;flex-shrink:0}
+body #tools button.active,body aside button.active,body #tabs button.active{background:var(--active);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+body #newtask,body #share{background:var(--solid);color:white}
+body #tabs button{max-width:235px;overflow:hidden;text-overflow:ellipsis}
+body #tabs button.active{border-color:transparent}
+#results10 button{color:var(--text);background:var(--soft)}
+body #study10 input[type=range]{padding:0}
+body #study10 label{font-size:14px}
+body #status{overflow-wrap:anywhere}
+body #status5{overflow-wrap:anywhere}

@@ -32,6 +32,8 @@ def run():
                 for page in [teacher, student]:
                     page.on('pageerror', lambda err: errors.append(str(err)))
                 teacher.goto(origin)
+                teacher.click('#teach')
+                expect(teacher.locator('#create-form')).to_be_visible()
                 Path('artifacts').mkdir(exist_ok=True)
                 teacher.screenshot(path='artifacts/landing.png', full_page=True)
                 teacher.get_by_role('button', name='สำหรับครู', exact=True).click()
@@ -137,6 +139,12 @@ def run():
                 teacher.get_by_label('คะแนน (เต็ม 10)').fill('10')
                 teacher.get_by_role('button', name='บันทึกผลตรวจ').click()
                 expect(student.get_by_text('แสดงวิธีทำได้ถูกต้อง', exact=True)).to_be_visible(timeout=10000)
+                student.once('dialog',lambda d:d.accept())
+                student.click('#collect')
+                link=student.locator('a[href^="/notes/#book="]')
+                expect(link).to_be_visible(timeout=12000)
+                # Keep presence unaffected by checking the copy in a second tab after the lesson.
+                review_url=origin+link.get_attribute('href')
                 teacher.locator('dialog [data-close]').click()
                 student.get_by_role('button', name='ขอให้ครูช่วย', exact=True).click()
                 expect(teacher.get_by_text('ขอความช่วยเหลือ', exact=True)).to_be_visible(timeout=10000)
@@ -191,6 +199,25 @@ def run():
                 teacher.get_by_role('button', name='จบคาบเรียน', exact=True).click()
                 teacher.get_by_role('button', name='ยืนยันจบคาบเรียน', exact=True).click()
                 expect(student.locator('#ended')).to_contain_text('คาบเรียนจบแล้ว', timeout=10000)
+                student.goto(review_url)
+                expect(student.locator('#live')).to_be_visible(timeout=10000)
+                expect(student.locator('aside button')).to_have_count(4)
+                data=student.evaluate('''async()=>{const db=new Dexie('FuscoPersonal2');await db.open();return (await db.table('books').toArray())[0].pages}''')
+                assert 'แสดงวิธีทำได้ถูกต้อง' in data[0]['objects'][0]['text']
+                assert '2x = 8' in data[1]['objects'][0]['text']
+                assert data[2]['objects'][-1]['pointsRaw'] and len(data[2]['objects'])>=2 and data[3]['objects'][0]['opacity']==0.28
+                student.locator('aside button').nth(2).click()
+                student.wait_for_timeout(800)
+                student.screenshot(path='artifacts/collected.png')
+                student.locator('#tools button').nth(6).click()
+                rect=student.locator('#live').bounding_box()
+                x,y,_=data[2]['objects'][-1]['pointsRaw'][0]
+                student.mouse.click(rect['x']+x*rect['width']/800,rect['y']+y*rect['height']/480)
+                student.wait_for_timeout(600)
+                count=student.evaluate('''async()=>{const db=new Dexie('FuscoPersonal2');await db.open();return (await db.table('books').toArray())[0].pages[2].objects.length}''')
+                assert count<len(data[2]['objects']), 'copied ink should be erasable'
+                print('PASS erased copied stroke independently of submission')
+                print('PASS classroom -> four-page personal notebook, feedback, text, image and ink')
                 assert not errors, errors
                 print('PASS: teacher/student creation, assignment, pen/text autosave, reload, submission, review, help, end lesson, four viewport widths; no JS errors')
                 browser.close()

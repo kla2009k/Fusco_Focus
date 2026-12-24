@@ -11,3 +11,4 @@ data/
 artifacts/
 *.log
 .pytest_cache/
+dist/

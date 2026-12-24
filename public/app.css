@@ -1,0 +1,45 @@
+@font-face{font-family:FN;src:url(/notes/fonts/noto-thai-regular.ttf)}@font-face{font-family:FN;font-weight:700;src:url(/notes/fonts/noto-thai-semibold.ttf)}
+#installHelp,#rescue{font:16px/1.6 FN,sans-serif;border:1px solid #bccac2;border-radius:18px;padding:24px;background:white;color:#1b3831;width:min(420px,88vw);box-sizing:border-box;box-shadow:0 14px 55px #14281f25;text-align:left}
+#installHelp::backdrop{background:#0c211db0}#installHelp form{float:right}#installHelp p{margin:5px 0 16px}#installHelp h2{margin:6px 0}#installHelp button,#rescue button{background:#164e40;color:white;min-width:44px;min-height:44px;border:0;border-radius:12px;cursor:pointer;font:inherit;padding:7px 12px}
+#rescue{position:fixed;right:12px;bottom:14px;z-index:99999;background:#fff5e7;color:#6c291d;border-color:#d48260;padding:14px}#rescue button{margin-top:8px}
+.landing{margin:auto;width:min(1120px,88%);background:#f7f7f1;color:#173e35;font:17px/1.65 FN,sans-serif}
+.landing header,.landing main,.landing section>div{display:flex;align-items:center;justify-content:space-between}
+.landing header{padding:24px 0;border-bottom:1px solid #173e3526}.landing strong{font:bold 33px Arial;letter-spacing:-2px}.landing span{color:#d96942}
+.landing small,.landing footer{font-size:14px;color:#506759}.availability:before{content:"";display:inline-block;width:8px;height:8px;border-radius:100%;background:currentColor;margin-right:9px}
+.landing main{gap:4%;padding:58px 0 65px}.landing section{flex:1}.landing label{letter-spacing:.16em;font:bold 12px Arial;color:#607a6e}.landing h1{font-size:clamp(54px,6.3vw,88px);line-height:1.21;letter-spacing:-.04em;margin:26px 0 17px}.landing section p{font-size:20px;color:#415f56}.landing section>div{justify-content:start;gap:12px;margin:34px 0 15px}
+.landing a,.landing #install{font:bold 17px FN;background:transparent;color:#174e43;border:1px solid #9fafa7;padding:13px 24px;border-radius:14px;text-decoration:none;cursor:pointer}.landing a{background:#174e43;color:white;border-color:#174e43}.landing a span{margin-left:16px;color:#d6f379}.landing a:hover,.landing #install:hover{box-shadow:0 4px 12px #183c3426}
+.landing figure{margin:0;width:46%;display:grid;place-items:center;background:#dce8df;border-radius:36px;padding:50px 0;overflow:hidden}
+.landing article{width:66%;background:linear-gradient(#dae5e980 1px,transparent 1px),linear-gradient(90deg,#dae5e980 1px,transparent 1px),#fffefa;background-size:22px 22px;border-left:12px solid #185348;padding:6%;border-radius:6px 19px 19px 6px;box-shadow:3px 4px #fffefa,6px 7px #b8cbc2,10px 19px 26px #13342927;transform:rotate(-5deg);position:relative}
+.landing article:after{content:"";position:absolute;top:10%;right:-17px;background:#ec9067;width:17px;height:56px;border-radius:0 7px 7px 0}
+.landing h2{margin:7px 0 0;font-size:clamp(21px,2.3vw,30px)}.landing article div{text-align:center;font:italic 25px Georgia;color:#21443b}.landing article span{background:#ebf6aa;color:inherit}.landing footer{padding:22px 0;border-top:1px solid #173e3526}.landing footer b{margin-right:10px}
+@media(max-width:820px){.landing main{flex-direction:column;align-items:start;padding:35px 0;gap:34px}.landing figure{width:100%;padding:36px 0}.landing article{max-width:300px}.landing section p{font-size:17px}.landing a,.landing #install{font-size:15px;padding:12px 16px}.landing section>div{flex-wrap:wrap}.landing header{padding:18px 0}.landing small{font-size:13px}}
+@media(prefers-color-scheme:dark){.landing{background:#102922;color:#eff6ed}.landing label,.landing small,.landing section p,.landing footer,.landing #install{color:#ccdfd7}.landing figure{background:#24463c}.landing article,.landing article label{color:#173e35}.landing header,.landing footer{border-color:#ffffff35}}
+:root:not([data-theme=dark]){--text:#193d35;--muted:#546e66;--line:#dce6df;--soft:#f3f7f4;--active:#dbefe5;--accent:#176650;--solid:#17604e;--desk:#ebefed}
+:root[data-theme=dark]{--accent:#9bdaca;--solid:#216b59;--active:#224838}
+body #library :is(input,button){min-height:44px}
+body #library #install{margin-top:8px}
+body #library #install:disabled{opacity:.7}
+body #library #newbook{border-radius:16px;padding:14px}
+body #library #newbook input{min-width:0}
+body #library h1{margin:14px 0}
+body #library .availability{letter-spacing:normal}
+body #library .availability:before{display:none}
+body #rescue strong{color:#752e16}
+@media(max-width:760px){
+body #library #newbook{display:grid;grid-template-columns:minmax(0,1fr) 48px;gap:10px}
+body #library #newbook #title{grid-column:1/-1}
+body #library #newbook :is(#title,#folder,#cover){width:100%;box-sizing:border-box}
+body #library #newbook button{grid-column:1/-1}
+body #library #query{width:100%;box-sizing:border-box}
+}
+.landing header .actions{display:flex;align-items:center;gap:20px}
+.landing #install{font-size:14px;padding:10px 15px}
+.landing a.join{background:transparent;border-color:#89a99c;color:inherit}
+.landing a#teach{display:inline-block;background:none;color:inherit;border:none;padding:22px 0 0;font-size:15px;text-decoration:underline;text-underline-offset:5px;box-shadow:none}
+.landing h1{font-size:clamp(46px,5.65vw,78px)}
+@media(max-width:580px){.landing header .actions{flex-direction:column-reverse;gap:4px;align-items:end}.landing .availability{font-size:11px}.landing section>div{gap:8px}.landing a{padding:12px}.landing a span{margin-left:3px}}
+
+#offlineClass{max-width:min(85vw,400px);border:0;border-radius:20px;padding:25px;font:16px FN;color:#173e35}
+#offlineClass::backdrop{background:#15282299}
+#offlineClass form{display:flex;align-items:center;gap:12px}
+#offlineClass button,#offlineClass a{background:#164e40;color:white;font:16px FN;padding:12px 18px;border-radius:12px;border:none}

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: fusco-focus
+    name: fusco-unified-v12
     runtime: python
     region: singapore
     plan: free
@@ -10,7 +10,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.14.3
-      - key: DATABASE_PATH
-        value: /tmp/fusco-focus/fusco.db
-      - key: EPHEMERAL_DEMO
+      - key: FUSCO_REQUIRE_POSTGRES
         value: "1"
+      - key: FUSCO_DATABASE_URL
+        sync: false
+      - key: PUBLIC_URL
+        sync: false

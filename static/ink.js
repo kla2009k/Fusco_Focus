@@ -50,7 +50,10 @@ export function notebook(canvas, initial, onChange, isLocked, options={}) {
     }
   };
   const finish=e=>{if(e.pointerId!==active)return;active=null;current=null;remember();before=null;total=strokes.reduce((n,s)=>n+s.points.length,0);redraw();onChange();};
-  canvas.onpointerup=finish;canvas.onpointercancel=finish;canvas.onlostpointercapture=finish;
+  canvas.onpointerup=e=>{
+    if(active===e.pointerId)canvas.onpointermove(e);
+    finish(e);
+  };canvas.onpointercancel=finish;canvas.onlostpointercapture=finish;
   redraw();
   return {get strokes(){return structuredClone(strokes);},get count(){return total;},get canUndo(){return undo.length>0;},get canRedo(){return redo.length>0;},
     setMode(v){mode=v;canvas.style.touchAction=v==='hand'||penOnly?'pan-x pan-y':'none';canvas.style.cursor=v==='hand'?'grab':v==='erase'?'cell':'crosshair';},

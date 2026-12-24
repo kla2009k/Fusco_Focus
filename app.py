@@ -21,6 +21,7 @@ from werkzeug.exceptions import HTTPException
 
 from presence import close_event, event_view, student_view, update_presence
 from store import Store
+from web12 import mount
 
 ROOT = Path(__file__).parent
 
@@ -97,7 +98,15 @@ def create_app(config=None):
                       MAX_CONTENT_LENGTH=2_000_000, CLOCK=time.time,
                       PUBLIC_URL=(os.environ.get('PUBLIC_URL') or os.environ.get('RENDER_EXTERNAL_URL', '')).rstrip('/'))
     app.config.update(config or {})
-    store = Store(app.config['DATABASE'])
+    dsn = app.config.get('FUSCO_DATABASE_URL') if app.testing else os.environ.get('FUSCO_DATABASE_URL')
+    if dsn:
+        from postgres_store import PostgresStore
+        store = PostgresStore(dsn)
+        app.config['EPHEMERAL_DEMO'] = False
+    elif not app.testing and os.getenv('FUSCO_REQUIRE_POSTGRES') == '1':
+        raise RuntimeError('Missing FUSCO_DATABASE_URL')
+    else:
+        store = Store(app.config['DATABASE'])
     attempts = defaultdict(deque)
     rate_lock = threading.Lock()
 
@@ -387,7 +396,9 @@ def create_app(config=None):
             writer.writerow([safe(event['name']), time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(event['start'])), view['duration'], event['endReason'] or ('connection-unknown' if view['uncertain'] else 'ongoing'), safe(event['reason'])])
         return app.response_class('\ufeff' + stream.getvalue(), mimetype='text/csv', headers={'Content-Disposition': f'attachment; filename="fusco-focus-{room["code"]}.csv"'})
 
-    @app.get('/')
+    mount(app)
+
+    @app.get('/classroom')
     @app.get('/join/<code>')
     @app.get('/teacher/<code>')
     @app.get('/student/<code>')
