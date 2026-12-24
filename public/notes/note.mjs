@@ -208,12 +208,13 @@ async function leave() {
     while(pendingCommits)await lastSave;
     if(!rescue.hidden)return false;
     try {await checkpoint()} catch {msg("บันทึกสมุดแล้ว แต่เก็บประวัติไม่ได้")}
+    clearStrip();
     B = null;
     P = null;
   }
 }
 on("home", async () => {
-  if(await leave()===false)return;
+  if(loading||await leave()===false)return;
   await library();
 });
 async function open(key) {
@@ -244,7 +245,8 @@ async function open(key) {
   $("main").hidden = false;
   el("reference").hidden = true;
   lens.hidden = true;
-  await page(B.i,true);
+  const resume=B.pages.findIndex(p=>p.id===localStorage.getItem("read12:"+B.id));
+  await page(resume<0?B.i:resume,true);
   msg("✓ ในเครื่อง");
   try {await checkpoint()} catch {msg("เก็บประวัติไม่ได้ • สำรองไฟล์")}
   thumbs(B);
@@ -317,14 +319,159 @@ function nav() {
   });
   el("mark").textContent = P.star ? "★" : "☆";
 }
+/* Only one Fabric editor. Neighbouring pages use disposable, flattened previews. */
+const sheet=el("sheet"), strip=document.createElement("div"), slots=new Map();
+strip.id="pageStrip";
+scroll.append(strip);
+const pageHistory=new WeakMap();
+let flowBook=null, flowScale=0, focusTimer, previewFrame, drag=null, glide=0;
+const flowing=()=>B && B===flowBook;
+function clearStrip(){
+  clearTimeout(focusTimer);
+  cancelAnimationFrame(glide);
+  fingers.clear();drag=null;
+  scroll.prepend(sheet);
+  strip.replaceChildren();
+  slots.clear();
+  flowBook=null;
+  el("position12").hidden=true;
+}
+function setupStrip(){
+  clearStrip();
+  if(!B.pages.some(p=>p.pdf))return;
+  flowBook=B;
+  flowScale=0;
+  el("position12").hidden=false;
+  for(const p of B.pages){
+    const box=document.createElement("div");
+    box.className="pdfSlot";
+    const slot={box,p,top:0,preview:null};
+    slots.set(p,slot);
+    box.onpointerdown=e=>{
+      if(P!==p && e.pointerType!=="touch" && !loading && pid===null){
+        const index=B.pages.indexOf(p);
+        if(index>=0)page(index,false,true);
+      }
+    };
+    strip.append(box);
+  }
+}
+function layoutStrip(){
+  if(!flowing()||flowScale===z)return;
+  flowScale=z;
+  let y=0,width=0;
+  for(const [p,s] of slots){
+    s.top=y;
+    s.box.style.width=p.w*z+"px";
+    s.box.style.height=p.h*z+"px";
+    y+=p.h*z+16;
+    width=Math.max(width,p.w*z);
+  }
+  strip.style.width=width+"px";
+}
+function snapshot(){
+  const s=slots.get(P);
+  if(!s||!s.box.contains(sheet))return;
+  const c=document.createElement("canvas");
+  c.width=P.w;c.height=P.h;
+  for(const layer of [el("bg"),el("ink")])c.getContext("2d").drawImage(layer,0,0);
+  s.preview=c;
+  s.box.replaceChildren(c);
+}
+function paintNeighbor(s){
+  const c=document.createElement("canvas");
+  s.preview=c;
+  s.box.replaceChildren(c);
+  render(s.p,c).catch(()=>{if(s.preview===c){s.preview=null;c.remove();}});
+}
+function updateStrip(){
+  if(!flowing())return;
+  const top=scroll.scrollTop-18,h=scroll.clientHeight;
+  for(const [p,s] of slots){
+    if(p===P)continue;
+    if(s.top+p.h*z<top-h*.65||s.top>top+h*1.65){
+      if(s.preview){s.preview.remove();s.preview=null;}
+    }else if(!s.preview)paintNeighbor(s);
+  }
+}
+function followScroll(){
+  if(!flowing())return;
+  cancelAnimationFrame(previewFrame);
+  previewFrame=requestAnimationFrame(updateStrip);
+  clearTimeout(focusTimer);
+  focusTimer=setTimeout(()=>{
+    if(!flowing()||C.getActiveObject()?.isEditing)return;
+    if(loading||pid!==null||touch.size||drag){followScroll();return;}
+    const mid=scroll.scrollTop+scroll.clientHeight/2-18;
+    let i=0;
+    while(i<B.pages.length-1&&mid>slots.get(B.pages[i]).top+B.pages[i].h*z+8)i++;
+    if(B.pages[i]!==P)page(i,false,true);
+  },100);
+}
+scroll.addEventListener("scroll",followScroll,{passive:true});
+const fingers=new Map();
+scroll.addEventListener("pointerdown",e=>{
+  cancelAnimationFrame(glide);
+  if(!flowing()||e.button!==0||pid!==null)return;
+  const finger=e.pointerType==="touch";
+  if(finger && (performance.now()<penUntil||Math.max(e.width,e.height)>34))return;
+  if(finger ? (!el("only").checked && mode!=="เลื่อน" && sheet.contains(e.target)) : mode!=="เลื่อน")return;
+  if(finger && fingers.size>=2)return;
+  e.stopPropagation();
+  scroll.setPointerCapture(e.pointerId);
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  drag={x:e.clientX,y:e.clientY,t:performance.now(),v:0};
+  if(fingers.size===2){
+    const [a,b]=fingers.values(),r=sheet.getBoundingClientRect();
+    drag.zoom=[Math.max(1,dist(a,b)),z,((a[0]+b[0])/2-r.left)/z,((a[1]+b[1])/2-r.top)/z];
+  }
+},true);
+scroll.addEventListener("pointermove",e=>{
+  if(!drag||!fingers.has(e.pointerId))return;
+  fingers.set(e.pointerId,[e.clientX,e.clientY]);
+  if(drag.zoom){
+    if(fingers.size!==2)return;
+    const [a,b]=fingers.values(),[d,start,x,y]=drag.zoom;
+    resize(start*dist(a,b)/d);
+    const r=sheet.getBoundingClientRect();
+    scroll.scrollBy(r.left+x*z-(a[0]+b[0])/2,r.top+y*z-(a[1]+b[1])/2);
+    return;
+  }
+  const dy=drag.y-e.clientY,t=performance.now();
+  drag.v=.55*drag.v+.45*dy/Math.max(8,t-drag.t);
+  scroll.scrollBy(drag.x-e.clientX,dy);
+  Object.assign(drag,{x:e.clientX,y:e.clientY,t});
+});
+function releaseDrag(e){
+  if(!fingers.delete(e.pointerId)||fingers.size||!drag)return;
+  const last=drag;drag=null;
+  if(!last.zoom&&e.type==="pointerup"&&e.pointerType==="touch"&&performance.now()-last.t<70){
+    let v=Math.max(-3,Math.min(3,last.v)),t=performance.now();
+    function coast(now){
+      const dt=Math.max(1,Math.min(32,now-t));t=now;
+      scroll.scrollTop+=v*dt;
+      v*=Math.exp(-dt/170);
+      if(Math.abs(v)>.045)glide=requestAnimationFrame(coast);
+    }
+    glide=requestAnimationFrame(coast);
+  }
+  followScroll();
+}
+for(const type of ["pointerup","pointercancel","lostpointercapture"])scroll.addEventListener(type,releaseDrag);
+
 const retile = tiled(el("tiles"), scroll, () => [P, z], docs);
 function resize(v) {
+  const current=slots.get(P);
+  const delta=current?(scroll.scrollTop-current.top)/z:0;
   z = Math.max(0.18, Math.min(4, v));
   let width = P.w * z + "px",
     height = P.h * z + "px";
   for (let e of [el("sheet"), live, el("bg")])
     Object.assign(e.style, { width, height });
   C.setDimensions({ width, height }, { cssOnly: true });
+  layoutStrip();
+  if(current)scroll.scrollTop=current.top+delta*z;
+  updateStrip();
   C.calcOffset();
   retile();
   el("fit").textContent = Math.round(z * 100) + "%";
@@ -332,31 +479,53 @@ function resize(v) {
 function fit() {
   resize(Math.min(1, (scroll.clientWidth - 36) / P.w));
 }
-async function page(i,initial=false) {
-  if (loading || !B.pages[i]) return;
+async function page(i,initial=false,fromScroll=false) {
+  if (loading || !B || !B.pages[i]) return;
   el("share").disabled = loading = true;
   try {
     cancel();
     C.discardActiveObject();
+    if(P)pageHistory.set(P,{undo,redo});
+    if(initial || (!fromScroll && (slots.size!==B.pages.length || B.pages.some((p,k)=>slots.get(p)?.box!==strip.children[k])))){
+      setupStrip();
+      if(localStorage.notePen===undefined)el("only").checked=!!flowing();
+    }else if(flowing())snapshot();
     P = B.pages[i];
     B.i = i;
-    undo = [];
-    redo = [];
+    ({undo,redo}=pageHistory.get(P)||{undo:[],redo:[]});
+    const slot=slots.get(P);
+    if(slot){
+      slot.preview=null;
+      slot.box.replaceChildren(sheet);
+      el("position12").textContent=(i+1)+" / "+B.pages.length;
+      try{localStorage.setItem("read12:"+B.id,P.id);}catch{/* reading still works when storage is full */}
+      layoutStrip();
+      if(!fromScroll)scroll.scrollTop=slot.top;
+    }
     C.clear();
     C.setDimensions({ width: P.w, height: P.h });
     live.width = P.w;
     live.height = P.h;
     await paper(P, el("bg"));
     await load(P.objects);
-    fit();
-    scroll.scrollTop = 0;
+    if(slot&&!initial)resize(z);
+    else fit();
+    if(!fromScroll)scroll.scrollTop=slot?.top||0;
+    if(!fromScroll)clearTimeout(focusTimer);
     el("paper").value = P.paper;
     el("paper").disabled = !!P.pdf;
     anchor = [P.w / 2, P.h / 3];
     select(mode);
     thumb();
     nav();
-    if(!initial)save();
+    if(slot){
+      const bar=$("aside"),active=bar.children[i];
+      if(!bar.hidden && active){
+        const r=active.getBoundingClientRect(),v=bar.getBoundingClientRect();
+        if(r.top<v.top||r.bottom>v.bottom)bar.scrollTop+=r.top-v.top-12;
+      }
+    }
+    if(!initial&&!fromScroll)save();
     drawLens();
   } finally {
     el("share").disabled = loading = false;
@@ -491,7 +660,7 @@ tool("ลบที่เลือก", () => {
 function insert(o) {
   o.set({
     left: Math.max(5, scroll.scrollLeft / z + 35),
-    top: Math.max(5, scroll.scrollTop / z + 60),
+    top: Math.max(5, Math.max(0,scroll.scrollTop-(slots.get(P)?.top||0)) / z + 60),
   });
   C.add(o);
   activate([o]);
@@ -886,7 +1055,7 @@ on("window", () => {
   lens.hidden = !lens.hidden;
   anchor = [
     (scroll.scrollLeft + scroll.clientWidth / 2) / z,
-    (scroll.scrollTop + scroll.clientHeight / 2) / z,
+    (scroll.scrollTop-(slots.get(P)?.top||0)+scroll.clientHeight/2)/z,
   ];
   drawLens();
   if (!lens.hidden) msg("ใช้เลื่อน แตะจุดขยาย");

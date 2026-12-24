@@ -34,6 +34,19 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  with a.expect_file_chooser() as fc:a.click('#pdfBook')
  fc.value.set_files(str(source));ready(a);assert db(a)==[[0,0,0]]
  draw(a);a.reload();openbook(a);assert db(a)==[[1,0,0]]
+ assert a.locator('.pdfSlot').count()==3
+ a.click('#plus')
+ zoom=a.locator('#fit').inner_text()
+ h=a.locator('#sheet').bounding_box()['height']+16
+ a.mouse.move(680,450);a.mouse.wheel(0,h)
+ a.wait_for_selector('#position12:has-text("2 / 3")');ready(a)
+ assert a.locator('#fit').inner_text()==zoom
+ draw(a);assert db(a)==[[1,1,0]]
+ a.locator('#scroll').evaluate('s=>s.scrollTop=s.scrollHeight')
+ a.wait_for_selector('#position12:has-text("3 / 3")');ready(a)
+ a.reload();openbook(a);assert db(a)==[[1,1,0]]
+ assert a.locator('#position12').inner_text()=='3 / 3'
+ print('PASS continuous PDF wheel, zoom retained, per-page ink, last page and resume',flush=True)
  with a.expect_download() as dl:a.click('#export')
  result=Path(tmp)/'answer.pdf';dl.value.save_as(result)
  with fitz.open(result) as pdf:assert len(pdf)==3 and 'Problem 1' in pdf[0].get_text()

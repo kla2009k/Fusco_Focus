@@ -73,3 +73,10 @@ body #study10 input[type=range]{padding:0}
 body #study10 label{font-size:14px}
 body #status{overflow-wrap:anywhere}
 body #status5{overflow-wrap:anywhere}
+#scroll{overflow-anchor:none;overscroll-behavior:contain}
+#pageStrip{margin:auto;display:flex;flex-direction:column;gap:16px}
+#pageStrip:empty{display:none}
+.pdfSlot{position:relative;flex:none;margin:0 auto;background:white;box-shadow:0 3px 18px #0a1c3929}
+.pdfSlot>canvas{display:block;width:100%;height:100%;pointer-events:none}
+body.night:not(.paperLight) .pdfSlot>canvas{filter:invert(.93) hue-rotate(180deg)}
+#position12{white-space:nowrap;font-variant-numeric:tabular-nums;padding:0 6px}
