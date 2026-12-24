@@ -1,4 +1,5 @@
 import {$, api, badge, bindForm, connection, duration, empty, esc, icon, modal, shell, timeText, toast} from './ui.js';
+import {watcher} from './classwork.js';
 import {notebookEditor} from './notebook-ui.js';
 import {arithmeticGame, calculator} from './tools.js';
 
@@ -6,8 +7,9 @@ export async function startStudent(code) {
   let state=await api(`/student/${code}`), seq=state.me.seq, currentId=null, ink=null, version=0, dirty=false, saving=null, saveTimer, submitting=false, tool=null;
   let assignmentSignature='', contentKey='', openingId=null;
   shell('student',code,state.room.name,state.me.name);
-  $('#main').innerHTML=`<section class="page-heading"><div><div class="eyebrow">STUDENT WORKSPACE / MY NOTEBOOK</div><h1>วันนี้ มาเรียนรู้ด้วยกัน<span class="brand-dot">.</span></h1><p>${esc(state.me.name)} · ${esc(state.room.name)}</p></div><div class="page-actions"><button class="button" id="calculator-button">${icon('calculator')}เครื่องคิดเลข</button><button class="button lime" id="help-button">${icon('hand')}ขอให้ครูช่วย</button></div></section><div id="ended"></div><div class="student-layout"><section><div class="student-welcome">${icon('leaf')}<div><h2>พื้นที่ของทุกความคิด และทุกคำตอบ</h2><p>เลือกใบงาน เขียนในแบบของคุณ แล้วส่งให้ครูได้เลย</p></div></div><div class="assignment-tabs" id="assignment-tabs" aria-label="ใบงานในห้อง"></div><div id="editor-host"></div><div id="feedback"></div></section><aside class="right-stack"><section class="panel focus-panel"><div class="panel-body"><div class="focus-symbol">${icon('eye')}</div><h2>สถานะของฉัน</h2><p>คุณเห็นข้อมูลเดียวกับที่ครูเห็น<br>ระหว่างคาบเรียนนี้</p><div id="my-status"></div><dl class="focus-details" id="focus-details"></dl><p class="mini-help">การเปิดหน้าเรียนไม่ได้ยืนยันความตั้งใจ ระบบไม่เห็นหน้าจอหรือแอปอื่นของคุณ</p></div></section><section class="panel"><header class="panel-header"><h2>บันทึกระหว่างคาบ</h2>${icon('clock')}</header><div class="panel-body" id="my-events"></div><div class="panel-note">ออกไปดูข้อมูลประกอบ? ระบุเหตุผลให้ครูเข้าใจได้</div></section><section class="panel"><div class="panel-body"><h3>พักคิด แล้วลองคิดเลข</h3><p class="mini-help">โจทย์สั้น ๆ 5 ข้อ สำหรับฝึกสมองในห้องเรียน</p><button class="button full" id="game-button">${icon('game')}เริ่มฝึกคิดเลข</button></div></section></aside></div>`;
+  $('#main').innerHTML=`<section class="page-heading"><div><div class="eyebrow">STUDENT WORKSPACE / MY NOTEBOOK</div><h1>วันนี้ มาเรียนรู้ด้วยกัน<span class="brand-dot">.</span></h1><p>${esc(state.me.name)} · ${esc(state.room.name)}</p></div><div class="page-actions"><a class="button" href="/classroom#work">งานของฉัน</a><button class="button" id="notify-class"></button><button class="button" id="calculator-button">${icon('calculator')}เครื่องคิดเลข</button><button class="button lime" id="help-button">${icon('hand')}ขอให้ครูช่วย</button></div></section><div id="ended"></div><div class="student-layout"><section><div class="student-welcome">${icon('leaf')}<div><h2>พื้นที่ของทุกความคิด และทุกคำตอบ</h2><p>เลือกใบงาน เขียนในแบบของคุณ แล้วส่งให้ครูได้เลย</p></div></div><div class="assignment-tabs" id="assignment-tabs" aria-label="ใบงานในห้อง"></div><div id="editor-host"></div><div id="feedback"></div></section><aside class="right-stack"><section class="panel focus-panel"><div class="panel-body"><div class="focus-symbol">${icon('eye')}</div><h2>สถานะของฉัน</h2><p>คุณเห็นข้อมูลเดียวกับที่ครูเห็น<br>ระหว่างคาบเรียนนี้</p><div id="my-status"></div><dl class="focus-details" id="focus-details"></dl><p class="mini-help">การเปิดหน้าเรียนไม่ได้ยืนยันความตั้งใจ ระบบไม่เห็นหน้าจอหรือแอปอื่นของคุณ</p></div></section><section class="panel"><header class="panel-header"><h2>บันทึกระหว่างคาบ</h2>${icon('clock')}</header><div class="panel-body" id="my-events"></div><div class="panel-note">ออกไปดูข้อมูลประกอบ? ระบุเหตุผลให้ครูเข้าใจได้</div></section><section class="panel"><div class="panel-body"><h3>พักคิด แล้วลองคิดเลข</h3><p class="mini-help">โจทย์สั้น ๆ 5 ข้อ สำหรับฝึกสมองในห้องเรียน</p><button class="button full" id="game-button">${icon('game')}เริ่มฝึกคิดเลข</button></div></section></aside></div>`;
   const path = suffix=>`/student/${code}${suffix}`;
+  const checkAlerts=watcher(code,state);
   let notePanel=null;
   function openNote(hash){
     if(notePanel)return;
@@ -15,6 +17,31 @@ export async function startStudent(code) {
     panel.className='lesson-note';
     panel.innerHTML='<header><button type="button" class="button small">← กลับห้องเรียน</button><span>สมุดในเครื่อง · ยังไม่ส่งให้ครู</span></header><iframe title="Fusco Note"></iframe>';
     const frame=panel.querySelector('iframe');
+    const assignmentID=currentId;
+    const send=document.createElement('button');
+    send.id='send-note';send.type='button';send.className='button primary small';
+    send.textContent='ส่ง PDF ให้ครู';send.disabled=true;
+    if(hash.startsWith('lesson='))panel.querySelector('header').append(send);
+    send.onclick=async()=>{
+      if(!confirm('ส่งสำเนา PDF ทุกหน้า ณ ตอนนี้ให้ครู? การแก้หลังจากนี้จะไม่ส่งเพิ่ม สมุดอื่นไม่ถูกส่ง'))return;
+      send.disabled=true;submitting=true;
+      const status=panel.querySelector('span');
+      status.textContent='กำลังเตรียม PDF…';
+      try{
+        await save(false);
+        if(dirty)throw Error('บันทึกคำตอบไม่สำเร็จ กรุณาลองอีกครั้ง');
+        const pdf=await frame.contentWindow.lessonAnswer();
+        if(!pdf||pdf.size>20000000)throw Error('PDF ใหญ่เกิน 20 MB');
+        const form=new FormData();
+        form.set('pdf',pdf,'answer.pdf');form.set('revision',state.works[assignmentID]?.revision||0);
+        const response=await fetch('/api/student/'+code+'/work/'+assignmentID+'/pdf',{method:'POST',headers:{'X-Fusco-Focus':'1'},body:form});
+        const result=await response.json();
+        if(!response.ok)throw Error(result.error);
+        status.textContent='ครูได้รับ PDF แล้ว · ครั้งที่ '+result.revision;
+        send.textContent='ส่งแล้ว';await refresh();
+      }catch(error){status.textContent=error.message||'ยังไม่ยืนยันการส่ง';send.disabled=false;}
+      finally{submitting=false;updateControls();}
+    };
     frame.src='/notes/#'+hash;
     panel.querySelector('span').textContent='กำลังเปิดสมุด…';
     frame.onload=()=>{
@@ -25,7 +52,10 @@ export async function startStudent(code) {
         const share=doc.getElementById('share');
         if(!panel.isConnected)return;
         if(share && !share.disabled && !doc.querySelector('main').hidden){
-          status.textContent='สมุดในเครื่อง · ยังไม่ส่งให้ครู';return;
+          const sent=state.works[assignmentID]?.submittedAt;
+          status.textContent=sent?'ส่งแล้ว · การแก้เพิ่มอยู่ในเครื่อง':'สมุดในเครื่อง · ยังไม่ส่งให้ครู';
+          send.disabled=!!sent||!accepting();
+          return;
         }
         if(doc.getElementById('status')?.textContent.includes('ไม่ได้')){
           status.textContent='เปิดสมุดไม่ได้ · กลับห้องเพื่อลองใหม่';return;
@@ -35,6 +65,7 @@ export async function startStudent(code) {
       check();
     };
     const close=async()=>{
+      if(submitting)return;
       const win=frame.contentWindow;
       if(win?.finishLesson && !(await win.finishLesson()))return;
       panel.close();panel.remove();notePanel=null;beat();refresh();
@@ -69,14 +100,15 @@ export async function startStudent(code) {
   }
   const draftKey=()=>`fusco-draft:${code}:${state.me.id}:${currentId}`;
   function setSave(text,error=false){const el=$('#save-status');if(el){el.textContent=text;el.classList.toggle('error',error);}}
-  const locked=()=>!state.room.active||!!state.works[currentId]?.submittedAt||submitting;
+  const accepting=()=>state.room.active||!!state.assignments.find(a=>a.id===currentId)?.dueAt||!!state.works[currentId]?.returnedAt;
+  const locked=()=>!accepting()||!!state.works[currentId]?.submittedAt||submitting;
   const content=()=>({text:$('#answer-text')?.value||'',strokes:ink?.strokes||[],pages:ink?.pages||[{paper:'grid',strokes:[]}]});
   function preserveDraft(){if(!currentId||!dirty)return;try{localStorage.setItem(draftKey(),JSON.stringify(content()));}catch{setSave('พื้นที่สำรองเต็ม กรุณาบันทึกงาน',true);}}
   function changed(){if(locked())return;dirty=true;version++;preserveDraft();setSave('ยังไม่ได้บันทึก');clearTimeout(saveTimer);saveTimer=setTimeout(()=>save(false),800);}
   async function save(submit=false){
     clearTimeout(saveTimer);
     if(saving){await saving;if(submit)return save(true);if(dirty)return save(false);return;}
-    if(!currentId||!state.room.active||state.works[currentId]?.submittedAt||(!dirty&&!submit))return;
+    if(!currentId||!accepting()||state.works[currentId]?.submittedAt||(!dirty&&!submit))return;
     const capturedVersion=version, aid=currentId, key=draftKey(), payload=content();
     setSave(submit?'กำลังส่งงาน…':'กำลังบันทึก…');
     saving=(async()=>{
@@ -117,7 +149,7 @@ export async function startStudent(code) {
     if(assignment.pdfSize){
       const banner=document.createElement('section');
       banner.className='lesson-file';
-      banner.innerHTML='<button class="button primary" type="button" id="open-note">เปิด PDF ใน Fusco Note ↗</button><small>เก็บสำเนาในเครื่องส่วนตัว · เปิดซ้ำเพื่อเขียนต่อ · ส่งคำตอบในห้องเรียนแยกต่างหาก</small>';
+      banner.innerHTML='<button class="button primary" type="button" id="open-note">เปิด PDF ใน Fusco Note ↗</button><small>เก็บสำเนาในเครื่องส่วนตัว · เปิดซ้ำเพื่อเขียนต่อ · กดส่ง PDF ในสมุดเมื่อทำเสร็จ</small>';
       banner.querySelector('button').onclick=()=>openNote('lesson='+code+'/'+aid);
       $('#editor-host .instructions').after(banner);
     }
@@ -152,25 +184,33 @@ export async function startStudent(code) {
     const submitted=!!state.works[currentId]?.submittedAt;
     $('#answer-text').readOnly=locked();
     ink?.sync();
-    $('#submit-work').disabled=locked();$('#submit-work').textContent=submitted?'ส่งงานแล้ว':!state.room.active?'คาบเรียนจบแล้ว':submitting?'กำลังส่งงาน…':'ส่งงานให้ครู';
+    $('#submit-work').hidden=!!state.assignments.find(a=>a.id===currentId)?.pdfSize;
+    $('#submit-work').disabled=locked();$('#submit-work').textContent=submitted?'ส่งงานแล้ว':!accepting()?'คาบเรียนจบแล้ว':submitting?'กำลังส่งงาน…':'ส่งงานให้ครู';
     $('#save-manual').disabled=locked();
   }
   function renderTabs(){
-    const signature=JSON.stringify([state.assignments.map(a=>[a.id,a.title]),currentId]);if(signature===assignmentSignature)return;assignmentSignature=signature;
-    $('#assignment-tabs').innerHTML=state.assignments.map(a=>`<button class="assignment-tab ${a.id===currentId?'active':''}" data-assignment="${a.id}" aria-pressed="${a.id===currentId}">${icon('book')}${esc(a.title)}</button>`).join('');
+    const label=a=>{
+      const w=state.works[a.id];
+      if(w?.returnedAt)return 'แก้ไขแล้วส่งใหม่';
+      if(w?.submittedAt)return w.reviewedAt?'ตรวจแล้ว':w.late?'ส่งช้า':'ส่งแล้ว';
+      if(!a.dueAt)return 'ยังไม่ส่ง';
+      return (state.serverTime>=a.dueAt?'เลยกำหนด · ':'ส่ง ')+new Date(a.dueAt*1000).toLocaleString('th-TH',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+    };
+    const signature=JSON.stringify([state.assignments.map(a=>[a.id,label(a)]),currentId]);if(signature===assignmentSignature)return;assignmentSignature=signature;
+    $('#assignment-tabs').innerHTML=state.assignments.map(a=>`<button class="assignment-tab ${a.id===currentId?'active':''}" data-assignment="${a.id}" aria-pressed="${a.id===currentId}">${icon('book')}<span>${esc(a.title)}<small class="due-line">${esc(a.topic||'')} · ${esc(label(a))}</small></span></button>`).join('');
   }
   function renderFeedback(){
-    const work=state.works[currentId], key=JSON.stringify([currentId,work?.feedback,work?.score]);if(key===contentKey)return;contentKey=key;
-    $('#feedback').innerHTML=work&&(work.feedback||work.score!==null)?`<section class="feedback-box"><h3>${icon('check')}ความคิดเห็นจากครู ${work.score!==null?`· ${work.score}/10`:''}</h3><p>${esc(work.feedback||'ครูให้คะแนนงานนี้แล้ว')}</p></section>`:'';
+    const work=state.works[currentId], key=JSON.stringify([currentId,work?.feedback,work?.score,work?.returnedAt]);if(key===contentKey)return;contentKey=key;
+    $('#feedback').innerHTML=work&&(work.feedback||work.score!==null)?`<section class="feedback-box"><h3>${icon('check')}${work.returnedAt?'ครูส่งคืนให้แก้ไข':'ความคิดเห็นจากครู'} ${work.score!==null?`· ${work.score}/${state.assignments.find(a=>a.id===currentId)?.maxPoints||10}`:''}</h3><p>${esc(work.feedback||'ครูให้คะแนนงานนี้แล้ว')}</p></section>`:'';
   }
   function render(){
     connection(true,state.room.active);seq=Math.max(seq,state.me.seq);
-    $('#ended').innerHTML=state.room.active?'':'<div class="ended-banner">คาบเรียนจบแล้ว · หยุดติดตามสถานะ อ่านงานและผลตรวจได้ตามเดิม</div>';
+    $('#ended').innerHTML=state.room.active?'':'<div class="ended-banner">คาบเรียนจบแล้ว · หยุดติดตามสถานะ งานที่มีกำหนดส่งหรือครูคืนให้แก้ยังส่งได้</div>';
     $('#my-status').innerHTML=badge(state.me.status);
     $('#focus-details').innerHTML=`<div><dt>ออกจากหน้าเกิน 10 วิ</dt><dd>${state.me.awayCount} ครั้ง</dd></div><div><dt>เวลาที่บันทึกได้</dt><dd>${duration(state.me.awaySeconds)}</dd></div><div><dt>ส่งใบงานแล้ว</dt><dd>${state.me.submitted}/${state.assignments.length}</dd></div>`;
     $('#help-button').innerHTML=`${icon('hand')}${state.me.help?'ยกเลิกขอความช่วยเหลือ':'ขอให้ครูช่วย'}`;$('#help-button').disabled=!state.room.active;
     $('#my-events').innerHTML=state.events.slice(-3).reverse().map(e=>`<article class="timeline-item"><div class="event-line"><strong>ออกจากหน้าเรียน</strong><time>${timeText(e.start)}</time></div><p>${duration(e.duration)}${e.uncertain?' · การเชื่อมต่อขาดช่วง':''}</p>${e.reason?`<p>${esc(e.reason)}</p>`:''}<button class="text-button" data-reason="${e.id}">${e.reason?'แก้ไขเหตุผล':'ระบุเหตุผล'}</button></article>`).join('')||'<p class="muted">ยังไม่มีการออกจากหน้าเรียน<br>มาเริ่มใบงานแรกกันเลย</p>';
-    if(!currentId&&state.assignments.length)openAssignment(state.assignments[0].id);
+    if(!currentId&&state.assignments.length)openAssignment((state.assignments.find(a=>'#task='+a.id===location.hash)||state.assignments[0]).id);
     else if(!currentId)$('#editor-host').innerHTML=`<div class="panel">${empty('สมุดพร้อมแล้ว รอใบงานจากครู','เมื่อครูแจกใบงาน คุณจะพิมพ์หรือเขียนด้วยปากกาในพื้นที่นี้ได้')}</div>`;
     renderTabs();updateControls();renderFeedback();
   }
@@ -183,7 +223,7 @@ export async function startStudent(code) {
       for(const [id,w] of Object.entries(next.works))next.works[id]={...state.works[id],...w};
       // Do not replace a newer local acknowledgement with a poll begun earlier.
       for(const [id,w] of Object.entries(state.works)){if(w.updatedAt>(next.works[id]?.updatedAt||0))next.works[id]=w;}
-      state=next;render();
+      state=next;render();checkAlerts(state);
     }catch(error){connection(false);}finally{refreshing=false;}
   }
   document.addEventListener('visibilitychange',()=>{beat(document.visibilityState==='hidden');if(document.visibilityState==='hidden')preserveDraft();else refresh();});

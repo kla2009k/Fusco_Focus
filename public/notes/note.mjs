@@ -1407,6 +1407,12 @@ const lesson=/^#lesson=([A-Z2-9]{6})\/([0-9a-f]{16})$/.exec(location.hash);
 if(window.parent!==window){
   el("home").hidden=true;
   document.querySelector("header a").removeAttribute("href");
+  window.lessonAnswer=async()=>{
+    if(!lesson||B?.id!=='class-'+lesson[1]+'-'+lesson[2]||!await window.finishLesson())throw Error('กรุณารอให้บันทึกสมุดเสร็จ');
+    let answer;
+    await vectorExport(structuredClone(B), db, render, blob=>{answer=blob;});
+    return answer;
+  };
   window.finishLesson=async()=>{
     if(loading||pid!==null){msg("รอให้จบการเขียนก่อน");return false;}
     C.discardActiveObject();

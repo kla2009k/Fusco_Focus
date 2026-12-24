@@ -10,3 +10,17 @@
 dialog.lesson-note[open]{display:flex;flex-direction:column;width:100vw;height:100dvh;max-width:none;max-height:none;border:none;border-radius:0;margin:0;background:white}
 .lesson-note header{display:flex;align-items:center;gap:12px;padding:7px 12px;background:#e7f3ed;color:#174638;font-size:13px}
 .lesson-note iframe{border:0;width:100%;flex:1;min-height:0}
+
+.workhome{max-width:920px;margin:auto;padding:clamp(16px,5vw,56px);color:#173e35}
+.workhome header,.workrow,.workhome nav{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.workhome header{padding-bottom:22px;border-bottom:1px solid #dae6dd;margin-bottom:32px}
+.workhome nav{justify-content:flex-start;margin:22px 0;gap:7px}
+.workhome nav button[aria-pressed=true],.workhome nav button[aria-pressed=true]:hover{background:#174e43;color:white}
+.workrow{border:1px solid #d6e6dc;padding:20px;background:white;margin:12px 0;border-radius:18px;color:inherit;text-decoration:none;overflow-wrap:anywhere}
+.workrow:hover{border-color:#27785f}
+.workrow h2{font-size:19px;margin:4px 0}
+.workrow strong{font-size:14px;color:#8e452b}
+.workrow span,.workhome small,.due-line{font-size:13px;opacity:.83}
+.due-line{display:block;text-align:left;font-weight:400}
+.lesson-note header{flex-wrap:wrap}
+.lesson-note #send-note{margin-left:auto}

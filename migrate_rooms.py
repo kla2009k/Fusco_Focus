@@ -24,6 +24,16 @@ def migrate(source, dsn, apply=False):
                     if not pdf or len(pdf[0])!=assignment['pdfSize']:
                         raise ValueError('missing worksheet PDF')
                     new.execute('INSERT INTO fusco_files(code,aid,pdf) VALUES (%s,%s,%s)',(code,assignment['id'],pdf[0]))
+            for student in json.loads(data).get('students',[]):
+                for work in student.get('works',{}).values():
+                    for item in [work,*work.get('versions',[])]:
+                        if not item.get('pdfKey'):
+                            continue
+                        key=item['pdfKey']
+                        pdf=old.execute('SELECT pdf FROM fusco_files WHERE code=? AND aid=?',(code,key)).fetchone()
+                        if not pdf or len(pdf[0])!=item['pdfBytes']:
+                            raise ValueError('missing student PDF')
+                        new.execute('INSERT INTO fusco_files(code,aid,pdf) VALUES (%s,%s,%s)',(code,key,pdf[0]))
             count += 1
         if not apply:
             new.rollback()

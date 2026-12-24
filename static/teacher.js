@@ -14,13 +14,14 @@ export async function startTeacher(code) {
   };
   ['share-room','share-nav','show-qr'].forEach(id => $(`#${id}`).onclick = share);
   const createAssignment = () => {
-    modal('สร้างใบงาน', `<form id="assignment-form"><label>ชื่อใบงาน<input name="title" placeholder="เช่น 01 · สมการเชิงเส้น" maxlength="100" required></label><label>คำชี้แจง / โจทย์<textarea name="instructions" placeholder="เขียนโจทย์และสิ่งที่อยากให้นักเรียนลองทำ…" maxlength="5000" required rows="5"></textarea></label><label>แนบ PDF หรือรูปโจทย์ (ไม่จำเป็น)<input type="file" id="assignment-file" accept="application/pdf,image/png,image/jpeg,image/webp"></label><p class="muted">PDF ไม่เกิน 20 MB เปิดใน Fusco Note ได้ทันที · รูปไม่เกิน 1 MB</p><button class="button primary full" type="submit">แจกใบงานให้นักเรียน${icon('arrow')}</button></form>`);
+    modal('สร้างใบงาน', `<form id="assignment-form"><label>ชื่อใบงาน<input name="title" placeholder="เช่น 01 · สมการเชิงเส้น" maxlength="100" required></label><label>คำชี้แจง / โจทย์<textarea name="instructions" placeholder="เขียนโจทย์และสิ่งที่อยากให้นักเรียนลองทำ…" maxlength="5000" required rows="5"></textarea></label><label>หัวข้อ<input name="topic" maxlength="80" placeholder="เช่น บทที่ 3 · ตรีโกณมิติ"></label><label>คะแนนเต็ม<input name="maxPoints" type="number" min="1" max="1000" value="10" required></label><label>กำหนดส่ง (เวลาเครื่องนี้)<input name="deadline" type="datetime-local"></label><small>เมื่อกำหนดเวลา นักเรียนยังส่งหลังจบคาบได้ งานเกินเวลาจะแสดงว่าส่งช้า</small><label>แนบ PDF หรือรูปโจทย์ (ไม่จำเป็น)<input type="file" id="assignment-file" accept="application/pdf,image/png,image/jpeg,image/webp"></label><p class="muted">PDF ไม่เกิน 20 MB เปิดใน Fusco Note ได้ทันที · รูปไม่เกิน 1 MB</p><button class="button primary full" type="submit">แจกใบงานให้นักเรียน${icon('arrow')}</button></form>`);
     bindForm($('#assignment-form'), async data => {
+      data.dueAt=data.deadline?Math.floor(new Date(data.deadline).getTime()/1000):null;
       let image = ''; const file = $('#assignment-file').files[0];
       if(file && (file.type==='application/pdf'||/\.pdf$/i.test(file.name))){
         if(file.size>20000000)throw Error('PDF ต้องไม่เกิน 20 MB');
         const form=new FormData();
-        form.set('title',data.title);form.set('instructions',data.instructions);form.set('pdf',file);
+        form.set('title',data.title);form.set('instructions',data.instructions);form.set('pdf',file);form.set('topic',data.topic);form.set('maxPoints',data.maxPoints);form.set('dueAt',data.dueAt||'');
         const res=await fetch('/api/teacher/'+code+'/assignments',{method:'POST',body:form,headers:{'X-Fusco-Focus':'1'}});
         if(!res.ok)throw Error((await res.json()).error||'แจก PDF ไม่สำเร็จ');
         $('#dialog').close();toast('แจก PDF แล้ว');await refresh();return;
@@ -58,7 +59,7 @@ export async function startTeacher(code) {
     $('#stats').innerHTML = values.map((v,i)=>`<article class="stat-card ${i===1?'featured':''}"><div class="stat-top">${labels[i]}${icon(['people','eye','bell','clock'][i])}</div><div class="stat-value">${v}<small>คน</small></div><div class="stat-hint">${hints[i]}</div></article>`).join('');
     const signature = JSON.stringify([state.students,state.assignments]);
     if(signature !== lastSignature) { renderStudents(); lastSignature = signature; }
-    $('#assignments-list').innerHTML = state.assignments.map((a,i)=>`<div class="assignment-mini">${icon('book')}<div><strong>${esc(a.title)}</strong><small>ใบงาน ${String(i+1).padStart(2,'0')} · แจกเมื่อ ${timeText(a.createdAt)}</small></div></div>`).join('') || '<p class="muted">ยังไม่มีใบงาน เริ่มจากกด “สร้างใบงาน” เพื่อแจกงานแรกของคาบ</p>';
+    $('#assignments-list').innerHTML = state.assignments.map((a,i)=>`<div class="assignment-mini">${icon('book')}<div><strong>${esc(a.title)}</strong><small>ใบงาน ${String(i+1).padStart(2,'0')} · ${esc(a.topic||"ไม่ระบุหัวข้อ")} · ${a.maxPoints||10} คะแนน</small><small>ส่งแล้ว ${a.submittedCount}/${state.students.length} · คืนแก้ ${a.returnedCount}</small><small>${a.dueAt?new Date(a.dueAt*1000).toLocaleString("th-TH"):"ไม่กำหนดวันส่ง"}</small></div></div>`).join('') || '<p class="muted">ยังไม่มีใบงาน เริ่มจากกด “สร้างใบงาน” เพื่อแจกงานแรกของคาบ</p>';
     const events = state.events.filter(e=>e.duration>=10).slice(-5).reverse();
     $('#activity-list').innerHTML = events.map(e=>`<div class="timeline-item"><div class="event-line"><strong>${esc(e.name)}</strong><time>${timeText(e.start)}</time></div><p>${e.end?'กลับมา / สิ้นสุดการบันทึก':'หน้าเรียนถูกซ่อน'} · ${duration(e.duration)}${e.uncertain?' · ข้อมูลขาดช่วง':''}</p>${e.reason?`<p>เหตุผล: ${esc(e.reason)}</p>`:''}</div>`).join('') || '<p class="muted">ยังไม่มีการออกจากหน้าเกิน 10 วินาที ทุกความเปลี่ยนแปลงจะแสดงที่นี่</p>';
     for(const event of events) { if(!alerted.has(event.id)) { alerted.add(event.id); toast(`${event.name} ออกจากหน้าเรียน ${duration(event.duration)}${event.uncertain?' · การเชื่อมต่อขาดช่วง':''}`); } }
@@ -73,8 +74,8 @@ export async function startTeacher(code) {
       try {
         const result = await api(`/teacher/${code}/work/${sid}/${aid}`);
         if(id !== requestId || !$('#review-content')) return;
-        const w = result.work;
-        $('#review-content').innerHTML = !w ? empty('ยังไม่มีงานที่บันทึก','นักเรียนยังไม่ได้เริ่มเขียนใบงานนี้') : `<span class="status">${w.submittedAt?'ส่งงานแล้ว':'ฉบับร่าง · ยังไม่ได้ส่ง'}</span><p class="review-answer">${esc(w.text || '(ไม่มีคำตอบแบบพิมพ์)')}</p><div id="review-pages"></div>${w.submittedAt?`<form class="review-form" id="feedback-form"><label>ความคิดเห็นถึงนักเรียน<textarea name="feedback" maxlength="2000">${esc(w.feedback)}</textarea></label><label>คะแนน (เต็ม 10)<input name="score" type="number" min="0" max="10" step="0.5" value="${w.score??''}"></label><button class="button primary" type="submit">บันทึกผลตรวจ</button></form>`:'<p class="muted">ตรวจและให้คะแนนได้เมื่อนักเรียนกดส่งงาน</p>'}`;
+        const w = result.work, maximum=result.assignment.maxPoints||10;
+        $('#review-content').innerHTML = !w ? empty('ยังไม่มีงานที่บันทึก','นักเรียนยังไม่ได้เริ่มเขียนใบงานนี้') : `<span class="status">${w.submittedAt?'ส่งงานแล้ว':'ฉบับร่าง · ยังไม่ได้ส่ง'}</span><p class="review-answer">${esc(w.text || '(ไม่มีคำตอบแบบพิมพ์)')}</p><div id="review-pages"></div>${w.submittedAt?`<form class="review-form" id="feedback-form"><label>ความคิดเห็นถึงนักเรียน<textarea name="feedback" maxlength="2000">${esc(w.feedback)}</textarea></label><label>คะแนน (เต็ม ${maximum})<input name="score" type="number" min="0" max="${maximum}" step="0.5" value="${w.score??''}"></label><button class="button primary" type="submit">บันทึกผลตรวจ</button><button id="return-edit" type="button" class="button">ส่งคืนให้แก้ไข</button></form>`:'<p class="muted">ตรวจและให้คะแนนได้เมื่อนักเรียนกดส่งงาน</p>'}`;
         if(w) {
           const pages=w.pages||[{paper:'grid',strokes:w.strokes}], host=$('#review-pages');
           const image=await loadWorksheet(result.assignment.image).catch(()=>null);
@@ -86,7 +87,22 @@ export async function startTeacher(code) {
             paintPaper(canvas,page.paper,image);paintStrokes(ink,page.strokes);canvas.getContext('2d').drawImage(ink,0,0);host.append(canvas);
           });
         }
-        if(w?.submittedAt) bindForm($('#feedback-form'), async data => { await api(`/teacher/${code}/feedback/${sid}/${aid}`, {feedback:data.feedback,score:data.score===''?null:Number(data.score)}); toast('ส่งผลตรวจให้นักเรียนแล้ว'); });
+        if(w?.pdfKey){
+          const link=document.createElement('a');
+          link.className='button';link.id='download-answer';
+          link.href='/api/teacher/'+code+'/work/'+sid+'/'+aid+'/pdf';
+          link.textContent='ดาวน์โหลด PDF · ครั้งที่ '+w.revision+(w.late?' · ส่งช้า':'');
+          $('#review-content').prepend(link);
+        }
+        if(w?.submittedAt)$('#return-edit').onclick=async()=>{
+          const feedback=$('#feedback-form textarea').value.trim();
+          if(!feedback)return toast('เขียนจุดที่ต้องการให้แก้ก่อน',true);
+          try{
+            await api('/teacher/'+code+'/feedback/'+sid+'/'+aid,{feedback,revision:w.revision,returnForEdit:true});
+            toast('ส่งคืนแล้ว นักเรียนแก้และส่งใหม่ได้');await load();
+          }catch(err){toast(err.message,true);}
+        };
+        if(w?.submittedAt) bindForm($('#feedback-form'), async data => { await api(`/teacher/${code}/feedback/${sid}/${aid}`, {revision:w.revision,feedback:data.feedback,score:data.score===''?null:Number(data.score)}); toast('ส่งผลตรวจให้นักเรียนแล้ว'); });
       } catch(error) { toast(error.message,true); }
     };
     $('#review-assignment').onchange = load; await load();

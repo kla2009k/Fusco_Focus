@@ -117,7 +117,7 @@ def create_app(config=None):
     def protect_mutations():
         if request.method != 'POST':
             return
-        if request.endpoint == 'assignment' and request.mimetype == 'multipart/form-data':
+        if request.endpoint in ('assignment','submit_pdf') and request.mimetype == 'multipart/form-data':
             request.max_content_length = 22_000_000
         origin = request.headers.get('Origin')
         allowed = urlsplit(app.config['PUBLIC_URL']).netloc or request.host
@@ -254,7 +254,13 @@ def create_app(config=None):
     @protected('teacher')
     def teacher_state(room, _):
         students = {s['id']: s for s in room['students']}
-        return jsonify(room=public_room(room), assignments=[{k: v for k, v in a.items() if k != 'image'} | {'hasImage': bool(a['image'])} for a in room['assignments']],
+        tasks=[]
+        for a in room['assignments']:
+            works=[s['works'].get(a['id'],{}) for s in students.values()]
+            tasks.append({k:v for k,v in a.items() if k!='image'} | {
+                'hasImage':bool(a['image']), 'submittedCount':sum(bool(w.get('submittedAt')) for w in works),
+                'returnedCount':sum(bool(w.get('returnedAt')) for w in works)})
+        return jsonify(room=public_room(room), assignments=tasks,
                        students=[student_view(room, s, now()) for s in room['students']],
                        events=[event_view(e, students[e['studentId']], now()) for e in room['events']], serverTime=now())
 
@@ -263,7 +269,7 @@ def create_app(config=None):
     def student_state(room, student):
         light = request.args.get('light') == '1'
         assignments = [{k: v for k, v in a.items() if k != 'image'} | {'hasImage': bool(a['image'])} for a in room['assignments']] if light else room['assignments']
-        works = {aid: {k: v for k, v in w.items() if k not in ('text', 'strokes', 'pages')} for aid, w in student['works'].items()} if light else student['works']
+        works = {aid: {k: v for k, v in w.items() if k not in ('text', 'strokes', 'pages','versions')} for aid, w in student['works'].items()} if light else student['works']
         return jsonify(room=public_room(room), me=student_view(room, student, now()),
                        assignments=assignments, works=works,
                        events=[event_view(e, student, now()) for e in room['events'] if e['studentId'] == student['id']], serverTime=now())
@@ -342,6 +348,14 @@ def create_app(config=None):
             data = body()
         assignment = {'id': secrets.token_hex(8), 'title': string(data, 'title', 100),
                       'instructions': string(data, 'instructions', 5000), 'image': image_data(data.get('image', '')), 'createdAt': now()}
+        try:
+            maximum=int(str(data.get('maxPoints',10)))
+            due=int(str(data.get('dueAt') or 0))
+        except ValueError:
+            abort(400,'ตรวจคะแนนและกำหนดส่ง')
+        if not 1<=maximum<=1000 or not 0<=due<=4102444800:
+            abort(400,'คะแนนต้องอยู่ระหว่าง 1 ถึง 1000 และกำหนดส่งไม่เกินปี 2100')
+        assignment.update(topic=string(data,'topic',80,False),maxPoints=maximum,dueAt=due or None)
         if upload:
             assignment['pdfSize'] = len(upload)
             room['_upload'] = (assignment['id'], upload)
@@ -351,21 +365,78 @@ def create_app(config=None):
     @app.post('/api/student/<code>/work/<aid>')
     @protected('student', True)
     def save_work(room, student, aid):
-        if not any(a['id'] == aid for a in room['assignments']):
+        assignment=next((a for a in room['assignments'] if a['id']==aid),None)
+        if not assignment:
             abort(404, 'ไม่พบใบงาน')
         data = body()
         if type(data.get('submit', False)) is not bool:
             abort(400, 'ข้อมูลการส่งงานไม่ถูกต้อง')
         previous = student['works'].get(aid, {})
-        if not room['active']:
+        if not room['active'] and not assignment.get('dueAt') and not previous.get('returnedAt'):
             abort(409, 'คาบเรียนจบแล้ว ไม่สามารถแก้ไขงานได้')
+        if data.get('submit') and assignment.get('pdfSize'):
+            abort(409,'ส่งงานแก้ไขจากปุ่มส่ง PDF ในสมุด')
         if previous.get('submittedAt'):
             abort(409, 'ส่งงานแล้ว ไม่สามารถแก้ไขได้')
         pages = valid_pages(data)
         student['works'][aid] = {'text': string(data, 'text', 15000, False), 'strokes': pages[0]['strokes'], 'pages': pages,
                                  'updatedAt': now(), 'submittedAt': now() if data.get('submit') else None,
-                                 'feedback': '', 'score': None}
-        return jsonify(ok=True, work=student['works'][aid])
+                                 'feedback': previous.get('feedback',''), 'score': None}
+        work=student['works'][aid]
+        for key in ('returnedAt','pdfKey','pdfBytes','versions','revision','reviewedAt'):
+            if key in previous:
+                work[key]=previous[key]
+        if data.get('submit'):
+            work['returnedAt']=None
+            work['reviewedAt']=None
+            work['feedback']=''
+            work['revision']=work.get('revision',0)+1
+            work['late']=bool(assignment.get('dueAt') and now()>=assignment['dueAt'])
+        return jsonify(ok=True,work=work)
+
+    @app.post('/api/student/<code>/work/<aid>/pdf')
+    @protected('student',True)
+    def submit_pdf(room,student,aid):
+        task=next((a for a in room['assignments'] if a['id']==aid and a.get('pdfSize')),None)
+        if not task:
+            abort(404)
+        work=student['works'].get(aid,{})
+        if work.get('submittedAt') or (not room['active'] and not task.get('dueAt') and not work.get('returnedAt')):
+            abort(409,'ส่งแล้วหรือปิดรับงาน')
+        if request.form.get('revision')!=str(work.get('revision',0)):
+            abort(409,'มีการส่งงานจากอีกหน้าต่าง กรุณาเปิดใหม่')
+        file=request.files.get('pdf')
+        raw=file.read(20_000_001) if file else b''
+        if len(raw)>20_000_000 or not raw.startswith(b'%PDF-') or b'%%EOF' not in raw[-4096:]:
+            abort(400,'PDF ไม่ถูกต้องหรือเกิน 20 MB')
+        key='submission-'+secrets.token_hex(16)
+        room['_upload']=(key,raw)
+        rev=work.get('revision',0)+1
+        history=work.get('versions',[])
+        if work.get('pdfKey'):
+            history.append({k:work.get(k) for k in ('pdfKey','revision','feedback','returnedAt','pdfBytes')})
+        work.update(pdfKey=key,pdfBytes=len(raw),revision=rev,versions=history,
+                    text=work.get('text',''),pages=work.get('pages',[]),strokes=work.get('strokes',[]),
+                    updatedAt=now(),submittedAt=now(),score=None,feedback='',
+                    late=bool(task.get('dueAt') and now()>=task['dueAt']))
+        work['returnedAt']=None
+        work['reviewedAt']=None
+        student['works'][aid]=work
+        return jsonify(ok=True,revision=rev)
+
+    @app.get('/api/teacher/<code>/work/<sid>/<aid>/pdf')
+    @protected('teacher')
+    def download_submission(room,_,sid,aid):
+        pupil=next((s for s in room['students'] if s['id']==sid),None)
+        work=pupil['works'].get(aid,{}) if pupil else {}
+        if not work.get('pdfKey'):
+            abort(404)
+        data=store.attachment(room['code'],work['pdfKey'])
+        if not data:
+            abort(404)
+        return app.response_class(data,mimetype='application/pdf',headers={
+            'Content-Disposition':'attachment; filename="submission-'+str(work['revision'])+'.pdf"'})
+
 
     @app.get('/api/teacher/<code>/work/<sid>/<aid>')
     @protected('teacher')
@@ -384,10 +455,16 @@ def create_app(config=None):
         if not work or not work['submittedAt']:
             abort(409, 'นักเรียนยังไม่ได้ส่งงาน')
         data = body()
+        if work.get('pdfKey') and data.get('revision')!=work.get('revision'):
+            abort(409,'งานเปลี่ยนรุ่นแล้ว กรุณาเปิดตรวจใหม่')
+        maximum=next(a for a in room['assignments'] if a['id']==aid).get('maxPoints',10)
+        if data.get('returnForEdit') is True:
+            work.update(feedback=string(data,'feedback',2000),score=None,returnedAt=now(),updatedAt=now(),submittedAt=None)
+            return jsonify(ok=True)
         score = data.get('score')
-        if score is not None and (type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= 10):
-            abort(400, 'คะแนนต้องอยู่ระหว่าง 0 ถึง 10')
-        work.update(feedback=string(data, 'feedback', 2000, False), score=score)
+        if score is not None and (type(score) not in (int, float) or not math.isfinite(score) or not 0 <= score <= maximum):
+            abort(400, f'คะแนนต้องอยู่ระหว่าง 0 ถึง {maximum}')
+        work.update(feedback=string(data, 'feedback', 2000, False), score=score, reviewedAt=now(),updatedAt=now())
         return jsonify(ok=True)
 
     @app.post('/api/teacher/<code>/end')

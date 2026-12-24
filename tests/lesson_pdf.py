@@ -64,6 +64,9 @@ def run():
                     d.save(file)
                 if len(sys.argv)>1:file=Path(sys.argv[1]).resolve()
                 with fitz.open(file) as doc:pages=len(doc)
+                teacher.locator('[name=maxPoints]').fill('25')
+                teacher.locator('[name=topic]').fill('พีชคณิต')
+                teacher.locator('[name=deadline]').fill('2026-01-01T18:00')
                 teacher.locator('#assignment-file').set_input_files(str(file))
                 teacher.get_by_role('button',name='แจกใบงานให้นักเรียน').click()
                 student.locator('#open-note').click(timeout=15000)
@@ -83,12 +86,47 @@ def run():
                 student.mouse.move(box['x']+155,box['y']+145,steps=8)
                 student.mouse.up()
                 student.wait_for_timeout(550)
-                student.locator('.lesson-note button').click()
+                student.locator('.lesson-note header button').first.click()
                 expect(student.locator('.lesson-note')).to_have_count(0)
                 student.locator('#open-note').click()
                 expect(frame.locator('#live')).to_be_visible(timeout=10000)
                 result=student.frames[-1].evaluate("""async()=>{const db=new Dexie('FuscoPersonal2');await db.open();const books=await db.table('books').toArray();return [books.length,books[0].pages[0].objects.length]}""")
                 assert result==[1,1],result
+                for version in [1,2]:
+                    student.once('dialog',lambda d:d.accept())
+                    student.locator('#send-note').click(timeout=6000)
+                    expect(student.locator('.lesson-note header span')).to_contain_text('ครั้งที่ '+str(version),timeout=20000)
+                    student.locator('.lesson-note header button').first.click()
+                    teacher.locator('[data-student]').first.click()
+                    expect(teacher.locator('#download-answer')).to_contain_text('ส่งช้า')
+                    if version==1:
+                        teacher.screenshot(path='artifacts/review13.png')
+                    with teacher.expect_download() as download:
+                        teacher.locator('#download-answer').click()
+                    output=Path(tmp)/f'answer{version}.pdf'
+                    download.value.save_as(output)
+                    with fitz.open(output) as answer:
+                        assert len(answer)==pages and answer[0].get_drawings()
+                    teacher.locator('#feedback-form textarea').fill('แก้ข้อ 2' if version==1 else 'ดีมาก')
+                    if version==1:
+                        teacher.click('#return-edit')
+                        expect(student.locator('#feedback')).to_contain_text('แก้ข้อ 2',timeout=8500)
+                        teacher.locator('dialog [data-close]').click()
+                        student.click('#open-note')
+                        expect(frame.locator('#live')).to_be_visible()
+                    else:
+                        teacher.locator('[name=score]').fill('23')
+                        teacher.locator('#feedback-form button[type=submit]').click()
+                        expect(student.locator('#feedback')).to_contain_text('23/25',timeout=8000)
+                student.goto(origin+'/classroom#work')
+                student.get_by_role('button',name='ส่งแล้ว',exact=True).click()
+                expect(student.locator('.workrow')).to_contain_text('23/25')
+                student.wait_for_timeout(450)
+                student.screenshot(path='artifacts/classwork.png')
+                student.locator('.workrow').click()
+                expect(student.locator('#open-note')).to_be_visible()
+                print('PASS student task hub and assignment link')
+                print('PASS direct PDF upload, authenticated download, late, revision, resubmit, grade 23/25')
                 assert not errors,errors
                 print('PASS teacher PDF -> student opens Note in class -> status visible -> ink -> reopen same copy',pages)
                 browser.close()
