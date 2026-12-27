@@ -175,7 +175,7 @@ export async function startStudent(code) {
       try{
         const result=state.works[aid];
         const snapshot=structuredClone({...content(),title:assignment.title,instructions:assignment.instructions,
-          image:assignment.image,feedback:result?.feedback,score:result?.score,subject:state.room.name});
+          image:assignment.image,maxPoints:assignment.maxPoints||10,feedback:result?.feedback,score:result?.score,subject:state.room.name});
         const {collect}=await import('./collect.js');
         const book=await collect(snapshot);
         const link=document.createElement('a');

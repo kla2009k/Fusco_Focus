@@ -13,7 +13,7 @@ function loadLibrary(file, key) {
   return dependencies.get(key);
 }
 
-export async function collect({title,instructions,image,text,pages,feedback,score,subject}) {
+export async function collect({title,instructions,image,text,pages,feedback,score,maxPoints=10,subject}) {
   const [F,Dexie]=await Promise.all([loadLibrary('index.min.js','fabric'),loadLibrary('dexie.min.js','Dexie')]);
   const id=()=>crypto.randomUUID();
   const book={id:id(),name:title,folder:'ทบทวน / '+subject,cover:'#23584c',
@@ -33,7 +33,7 @@ export async function collect({title,instructions,image,text,pages,feedback,scor
     }
     book.pages.push({id:id(),w:794,h:1123,paper:'blank',objects:[box.toObject()]});
   };
-  section(title,[instructions,score!=null?'คะแนน '+score+'/10':'',feedback?'ความคิดเห็นจากครู: '+feedback:''].filter(Boolean).join('\n\n')||'ใบงาน');
+  section(title,[instructions,score!=null?'คะแนน '+score+'/'+maxPoints:'',feedback?'ความคิดเห็นจากครู: '+feedback:''].filter(Boolean).join('\n\n')||'ใบงาน');
   if(image){
     const obj=await F.FabricImage.fromURL(image);
     const scale=Math.min(800/obj.width,480/obj.height);

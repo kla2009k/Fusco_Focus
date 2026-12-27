@@ -394,11 +394,16 @@ function updateStrip(){
     }else if(!s.preview)paintNeighbor(s);
   }
 }
+// Explicit thumbnail navigation can be clamped at the bottom of a short
+// document. Keep that page active until the user actually scrolls.
+let selectedTop=null;
 function followScroll(){
   if(!flowing())return;
   cancelAnimationFrame(previewFrame);
   previewFrame=requestAnimationFrame(updateStrip);
   clearTimeout(focusTimer);
+  if(selectedTop!==null && Math.abs(scroll.scrollTop-selectedTop)<0.5)return;
+  selectedTop=null;
   focusTimer=setTimeout(()=>{
     if(!flowing()||C.getActiveObject()?.isEditing)return;
     if(loading||pid!==null||touch.size||drag){followScroll();return;}
@@ -413,6 +418,14 @@ function followScroll(){
   },100);
 }
 scroll.addEventListener("scroll",followScroll,{passive:true});
+scroll.addEventListener("wheel",e=>{
+  if(selectedTop===null||!flowing()||e.ctrlKey||!e.deltaY)return;
+  const max=scroll.scrollHeight-scroll.clientHeight;
+  if((e.deltaY>0&&scroll.scrollTop>=max-1)||(e.deltaY<0&&scroll.scrollTop<=1)){
+    selectedTop=null;
+    followScroll();
+  }
+},{passive:true});
 const fingers=new Map();
 scroll.addEventListener("pointerdown",e=>{
   cancelAnimationFrame(glide);
@@ -515,7 +528,11 @@ async function page(i,initial=false,fromScroll=false) {
     if(slot&&!initial)resize(z);
     else fit();
     if(!fromScroll)scroll.scrollTop=slot?.top||0;
-    if(!fromScroll)clearTimeout(focusTimer);
+    if(!fromScroll){
+      clearTimeout(focusTimer);
+      selectedTop=slot?scroll.scrollTop:null;
+      if(slot)updateStrip();
+    }
     el("paper").value = P.paper;
     el("paper").disabled = !!P.pdf;
     anchor = [P.w / 2, P.h / 3];

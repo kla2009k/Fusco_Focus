@@ -208,6 +208,7 @@ def run():
                 assert data[2]['objects'][-1]['pointsRaw'] and len(data[2]['objects'])>=2 and data[3]['objects'][0]['opacity']==0.28
                 student.locator('aside button').nth(2).click()
                 student.wait_for_timeout(800)
+                expect(student.locator('#position12')).to_have_text('3 / 4')
                 student.screenshot(path='artifacts/collected.png')
                 student.locator('#tools button').nth(6).click()
                 rect=student.locator('#live').bounding_box()
