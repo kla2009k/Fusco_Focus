@@ -22,24 +22,36 @@ export async function startStudent(code) {
     send.id='send-note';send.type='button';send.className='button primary small';
     send.textContent='ส่ง PDF ให้ครู';send.disabled=true;
     if(hash.startsWith('lesson='))panel.querySelector('header').append(send);
+    let pending=null;
     send.onclick=async()=>{
-      if(!confirm('ส่งสำเนา PDF ทุกหน้า ณ ตอนนี้ให้ครู? การแก้หลังจากนี้จะไม่ส่งเพิ่ม สมุดอื่นไม่ถูกส่ง'))return;
+      if(!confirm(pending?'ลองส่งไฟล์เดิมอีกครั้ง โดยไม่รวมการแก้ไขใหม่?':'ส่งสำเนา PDF ทุกหน้า ณ ตอนนี้ให้ครู? การแก้หลังจากนี้จะไม่ส่งเพิ่ม สมุดอื่นไม่ถูกส่ง'))return;
       send.disabled=true;submitting=true;
       const status=panel.querySelector('span');
       status.textContent='กำลังเตรียม PDF…';
       try{
-        await save(false);
-        if(dirty)throw Error('บันทึกคำตอบไม่สำเร็จ กรุณาลองอีกครั้ง');
-        const pdf=await frame.contentWindow.lessonAnswer();
-        if(!pdf||pdf.size>20000000)throw Error('PDF ใหญ่เกิน 20 MB');
+        if(!pending){
+          await save(false);
+          if(dirty)throw Error('บันทึกคำตอบไม่สำเร็จ กรุณาลองอีกครั้ง');
+          const pdf=await frame.contentWindow.lessonAnswer();
+          if(!pdf||pdf.size>20000000)throw Error('PDF ใหญ่เกิน 20 MB');
+          pending={pdf,revision:state.works[assignmentID]?.revision||0,
+            id:Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')};
+        }
         const form=new FormData();
-        form.set('pdf',pdf,'answer.pdf');form.set('revision',state.works[assignmentID]?.revision||0);
+        form.set('pdf',pending.pdf,'answer.pdf');
+        form.set('revision',pending.revision);
+        form.set('requestId',pending.id);
         const response=await fetch('/api/student/'+code+'/work/'+assignmentID+'/pdf',{method:'POST',headers:{'X-Fusco-Focus':'1'},body:form});
         const result=await response.json();
-        if(!response.ok)throw Error(result.error);
-        status.textContent='ครูได้รับ PDF แล้ว · ครั้งที่ '+result.revision;
-        send.textContent='ส่งแล้ว';await refresh();
-      }catch(error){status.textContent=error.message||'ยังไม่ยืนยันการส่ง';send.disabled=false;}
+        if(!response.ok){
+          if(response.status>=400&&response.status<500)pending=null;
+          throw Error(result.error);
+        }
+        pending=null;
+        status.textContent='ครูได้รับ PDF แล้ว · ครั้งที่ '+result.revision+' · ใบรับ '+result.receipt.id.slice(-8);
+        send.textContent='ส่งแล้ว';await refresh().catch(()=>connection(false));
+      }catch(error){status.textContent=pending?'ยังไม่ยืนยัน • ลองส่งไฟล์เดิม หรือเปิดห้องใหม่เพื่อตรวจใบรับ':error.message;
+        send.textContent=pending?'ลองส่งไฟล์เดิม':'ส่ง PDF ให้ครู';send.disabled=false;}
       finally{submitting=false;updateControls();}
     };
     frame.src='/notes/#'+hash;
@@ -200,8 +212,16 @@ export async function startStudent(code) {
     $('#assignment-tabs').innerHTML=state.assignments.map(a=>`<button class="assignment-tab ${a.id===currentId?'active':''}" data-assignment="${a.id}" aria-pressed="${a.id===currentId}">${icon('book')}<span>${esc(a.title)}<small class="due-line">${esc(a.topic||'')} · ${esc(label(a))}</small></span></button>`).join('');
   }
   function renderFeedback(){
-    const work=state.works[currentId], key=JSON.stringify([currentId,work?.feedback,work?.score,work?.returnedAt]);if(key===contentKey)return;contentKey=key;
+    const work=state.works[currentId], key=JSON.stringify([currentId,work?.feedback,work?.score,work?.returnedAt,work?.receipt?.id]);if(key===contentKey)return;contentKey=key;
     $('#feedback').innerHTML=work&&(work.feedback||work.score!==null)?`<section class="feedback-box"><h3>${icon('check')}${work.returnedAt?'ครูส่งคืนให้แก้ไข':'ความคิดเห็นจากครู'} ${work.score!==null?`· ${work.score}/${state.assignments.find(a=>a.id===currentId)?.maxPoints||10}`:''}</h3><p>${esc(work.feedback||'ครูให้คะแนนงานนี้แล้ว')}</p></section>`:'';
+    if(work?.receipt){
+      const receipt=work.receipt;
+      const link=document.createElement('a');
+      link.className='button';
+      link.href='/api/student/'+encodeURIComponent(code)+'/work/'+encodeURIComponent(currentId)+'/pdf';
+      link.textContent='ดาวน์โหลดฉบับที่ส่ง #'+receipt.revision+' · ใบรับ '+receipt.id.slice(-8)+' · '+new Date(receipt.receivedAt*1000).toLocaleString('th-TH');
+      $('#feedback').append(link);
+    }
   }
   function render(){
     connection(true,state.room.active);seq=Math.max(seq,state.me.seq);

@@ -47,3 +47,21 @@ function selectRole(role) {
   }
 }
 start();
+
+// Never imply that an unverified classroom is durable.
+async function discloseStorage(){
+  const banner=document.createElement('div');
+  banner.setAttribute('role','status');
+  banner.style.cssText='padding:8px 16px;text-align:center;background:#fff1ca;color:#523609;font-size:14px';
+  banner.textContent='กำลังตรวจพื้นที่เก็บข้อมูล • ใช้ข้อมูลสมมติเท่านั้น';
+  document.body.prepend(banner);
+  try{
+    const response=await fetch('/api/health',{cache:'no-store'});
+    const info=await response.json();
+    if(!response.ok||info.status!=='ok')throw Error();
+    if(info.ephemeralDemo){
+      banner.textContent='ห้องสาธิต • ใช้ชื่อสมมติและงานตัวอย่างเท่านั้น ข้อมูลห้องอาจหายเมื่อเซิร์ฟเวอร์เริ่มใหม่ ดาวน์โหลดงานก่อนออก';
+    }else banner.remove();
+  }catch{banner.textContent='ตรวจพื้นที่เก็บข้อมูลไม่ได้ • อย่าใช้ข้อมูลจริง กรุณาสำรองงาน';}
+}
+discloseStorage();

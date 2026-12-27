@@ -92,6 +92,15 @@ def run():
                 expect(frame.locator('#live')).to_be_visible(timeout=10000)
                 result=student.frames[-1].evaluate("""async()=>{const db=new Dexie('FuscoPersonal2');await db.open();const books=await db.table('books').toArray();return [books.length,books[0].pages[0].objects.length]}""")
                 assert result==[1,1],result
+                # Lose the first response after the server has committed.
+                def lose_response(route):
+                    result=route.fetch()
+                    assert result.ok
+                    route.abort()
+                student.route('**/work/*/pdf',lose_response,times=1)
+                student.once('dialog',lambda d:d.accept())
+                student.locator('#send-note').click(timeout=6000)
+                expect(student.locator('#send-note')).to_contain_text('ลองส่งไฟล์เดิม',timeout=20000)
                 for version in [1,2]:
                     student.once('dialog',lambda d:d.accept())
                     student.locator('#send-note').click(timeout=6000)
@@ -105,6 +114,12 @@ def run():
                         teacher.locator('#download-answer').click()
                     output=Path(tmp)/f'answer{version}.pdf'
                     download.value.save_as(output)
+                    own=student.locator('#feedback a').filter(has_text='ใบรับ')
+                    expect(own).to_contain_text('#'+str(version),timeout=10000)
+                    with student.expect_download() as own_download:
+                        own.click()
+                    assert own_download.value.path().read_bytes()==output.read_bytes()
+                    print('PASS receipt and student/teacher PDF identity',version,flush=True)
                     with fitz.open(output) as answer:
                         assert len(answer)==pages and answer[0].get_drawings()
                     teacher.locator('#feedback-form textarea').fill('แก้ข้อ 2' if version==1 else 'ดีมาก')

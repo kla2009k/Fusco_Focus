@@ -202,7 +202,7 @@ def create_app(config=None):
 
     @app.get('/api/health')
     def health():
-        return jsonify(status='ok', app='Fusco Focus', ephemeralDemo=app.config['EPHEMERAL_DEMO'])
+        return jsonify(status='ok', app='Fusco Focus', release='14.0-demo', storage='postgres' if dsn else 'sqlite', ephemeralDemo=app.config['EPHEMERAL_DEMO'])
 
     @app.post('/api/rooms')
     def create_room():
@@ -383,7 +383,7 @@ def create_app(config=None):
                                  'updatedAt': now(), 'submittedAt': now() if data.get('submit') else None,
                                  'feedback': previous.get('feedback',''), 'score': None}
         work=student['works'][aid]
-        for key in ('returnedAt','pdfKey','pdfBytes','versions','revision','reviewedAt'):
+        for key in ('returnedAt','pdfKey','pdfBytes','versions','revision','reviewedAt','receipt'):
             if key in previous:
                 work[key]=previous[key]
         if data.get('submit'):
@@ -401,20 +401,31 @@ def create_app(config=None):
         if not task:
             abort(404)
         work=student['works'].get(aid,{})
-        if work.get('submittedAt') or (not room['active'] and not task.get('dueAt') and not work.get('returnedAt')):
-            abort(409,'ส่งแล้วหรือปิดรับงาน')
-        if request.form.get('revision')!=str(work.get('revision',0)):
-            abort(409,'มีการส่งงานจากอีกหน้าต่าง กรุณาเปิดใหม่')
         file=request.files.get('pdf')
         raw=file.read(20_000_001) if file else b''
         if len(raw)>20_000_000 or not raw.startswith(b'%PDF-') or b'%%EOF' not in raw[-4096:]:
             abort(400,'PDF ไม่ถูกต้องหรือเกิน 20 MB')
+        request_id=request.form.get('requestId','')
+        if request_id and not re.fullmatch(r'[a-zA-Z0-9_-]{16,80}',request_id):
+            abort(400,'รหัสการส่งไม่ถูกต้อง')
+        checksum=hashlib.sha256(raw).hexdigest()
+        previous=work.get('receipt') or {}
+        if request_id and previous.get('id')==request_id:
+            if previous['sha256']!=checksum or str(previous['revision']-1)!=request.form.get('revision'):
+                abort(409,'ไฟล์หรือรุ่นไม่ตรงกับใบรับเดิม')
+            if not work.get('submittedAt'):
+                abort(409,'ครูส่งคืนแล้ว กรุณาเปิดงานล่าสุด')
+            return jsonify(ok=True,revision=previous['revision'],receipt=previous,replayed=True)
+        if work.get('submittedAt') or (not room['active'] and not task.get('dueAt') and not work.get('returnedAt')):
+            abort(409,'ส่งแล้วหรือปิดรับงาน')
+        if request.form.get('revision')!=str(work.get('revision',0)):
+            abort(409,'มีการส่งงานจากอีกหน้าต่าง กรุณาเปิดใหม่')
         key='submission-'+secrets.token_hex(16)
         room['_upload']=(key,raw)
         rev=work.get('revision',0)+1
         history=work.get('versions',[])
         if work.get('pdfKey'):
-            history.append({k:work.get(k) for k in ('pdfKey','revision','feedback','returnedAt','pdfBytes')})
+            history.append({k:work.get(k) for k in ('pdfKey','revision','feedback','returnedAt','pdfBytes','receipt')})
         work.update(pdfKey=key,pdfBytes=len(raw),revision=rev,versions=history,
                     text=work.get('text',''),pages=work.get('pages',[]),strokes=work.get('strokes',[]),
                     updatedAt=now(),submittedAt=now(),score=None,feedback='',
@@ -422,7 +433,22 @@ def create_app(config=None):
         work['returnedAt']=None
         work['reviewedAt']=None
         student['works'][aid]=work
-        return jsonify(ok=True,revision=rev)
+        receipt=dict(id=request_id or secrets.token_hex(16),revision=rev,
+                     receivedAt=work['submittedAt'],sha256=checksum,size=len(raw))
+        work['receipt']=receipt
+        return jsonify(ok=True,revision=rev,receipt=receipt,replayed=False)
+
+    @app.get('/api/student/<code>/work/<aid>/pdf')
+    @protected('student')
+    def own_submission(room,student,aid):
+        work=student['works'].get(aid,{})
+        if not work.get('pdfKey'):
+            abort(404)
+        raw=store.attachment(room['code'],work['pdfKey'])
+        if not raw:
+            abort(404)
+        return app.response_class(raw,mimetype='application/pdf',headers={
+            'Content-Disposition':f'attachment; filename="my-answer-{work["revision"]}.pdf"'})
 
     @app.get('/api/teacher/<code>/work/<sid>/<aid>/pdf')
     @protected('teacher')

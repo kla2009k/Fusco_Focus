@@ -1226,7 +1226,7 @@ on("share", () => {
 on("export", async () => {
   msg("กำลังส่งออก…");
   await vectorExport(structuredClone(B), db, render, download);
-  msg("ส่งออกแล้ว");
+  msg(rescue.hidden ? "ส่งออกแล้ว" : "ส่งออกแล้ว • ยังไม่บันทึกในเครื่อง");
 });
 async function compare(i) {
   if (!B.pages[i]) return;
@@ -1292,20 +1292,16 @@ on("backup",async()=>{
 });
 async function restoreBook(f, sample=false) {
     const { b, files } = JSON.parse(await f.text());
-    if (
-      !b?.pages?.length ||
-      !b.pages.every(
-        (p) =>
-          Array.isArray(p.objects) &&
-          p.w > 0 &&
-          p.h > 0 &&
-          p.w <= 3000 &&
-          p.h <= 3000,
-      )
-    )
-      throw Error("รูปแบบไม่ถูกต้อง");
-    if(!Array.isArray(b.pages)||typeof b.name!=="string"||typeof b.folder!=="string"||
-       !Number.isInteger(b.i)||!b.pages[b.i]||b.pages.some(p=>![p.w,p.h].every(Number.isFinite)))throw Error();
+    const pageIds=new Set();
+    const validPage=p=>p&&typeof p==="object"&&!Array.isArray(p)&&
+      typeof p.id==="string"&&p.id.length>0&&p.id.length<=160&&
+      typeof p.paper==="string"&&p.paper.length<=24&&
+      (p.paper!=="pdf"||(typeof p.pdf==="string"&&p.pdf.trim().length>0))&&Array.isArray(p.objects)&&
+      p.w>0&&p.h>0&&p.w<=3000&&p.h<=3000&&[p.w,p.h].every(Number.isFinite)&&
+      !pageIds.has(p.id)&&(pageIds.add(p.id),true);
+    if(!b?.pages?.length||!Array.isArray(b.pages)||!b.pages.every(validPage)||
+       typeof b.name!=="string"||typeof b.folder!=="string"||
+       !Number.isInteger(b.i)||!b.pages[b.i])throw Error("รูปแบบไม่ถูกต้อง");
     const records=[];
     for(const k of new Set(b.pages.filter(p=>p.pdf).map(p=>p.pdf))){
       if(typeof k!=="string"||!Object.hasOwn(files,k)||typeof files[k]!=="string")throw Error();
