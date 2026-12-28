@@ -13,7 +13,7 @@
   <script defer src="v/dexie.min.js"></script>
   <script defer src="v/pdf-lib.min.js"></script>
   <script type="module" src="note.mjs"></script>
-  <link rel="stylesheet" href="/app.css"><script src="/install.js"></script><body>
+  <link rel="stylesheet" href="/app.css"><script src="/install.js"></script><link rel="stylesheet" href="paper.css"><body>
 <div id="rescue" hidden role="alert"><strong></strong><br>เก็บสำเนานี้ก่อนโหลดหน้าใหม่ แล้วเปิดไฟล์สำรองเป็นสมุดแยก<br><button type="button">ดาวน์โหลดสำเนา .fusco</button></div>
     <header>
       <a href="/">Fusco<span>.</span></a
@@ -22,18 +22,19 @@
       <a id="roomLink" href="/" hidden>ห้องเรียน</a><small id="status">ในเครื่องนี้</small><button id="full">⛶</button>
     </header>
     <section id="library" hidden>
-      <p><a href="/" id="back5">← หน้าแรก</a>　<a href="/classroom">ห้องเรียน ↗</a></p><small>PAPER STUDIO · <span class='availability'>เตรียมเปิดออฟไลน์…</span></small>
-      <button data-switch style="float:right">☾ มืด</button><h1>สมุดของฉัน</h1><p><button class="primary" id="pdfBook">เปิด PDF เป็นสมุด</button> <button hidden id="sample5">＋ เปิดสมุดตัวอย่าง 5 หน้า</button></p>
-      <input id="query" placeholder="ค้นหาสมุด / โฟลเดอร์" /><button
-        id="install"
-        hidden
-      >
-        ติดตั้งเป็นแอป
-      </button>
-      <p>
-        จัดเก็บในเบราว์เซอร์นี้ ไม่ส่งให้ครูอัตโนมัติ ·
-        ใช้เครื่องส่วนตัวและสำรองไฟล์ก่อนล้างข้อมูล
-      </p>
+      <div id="rail">
+        <a id="back5" href="/">Fusco<span>.</span></a>
+        <button id="allBooks" aria-pressed="true">▤　สมุด</button>
+        <a href="/classroom">▱　ห้องเรียน</a>
+        <button id="starBooks" aria-pressed="false">☆　รายการโปรด</button>
+        <button data-switch>มืด</button>
+      </div>
+      <div class="shelfhead"><h1>สมุดของฉัน</h1>
+        <input type="search" id="query" aria-label="ค้นหาสมุด" placeholder="ค้นหาสมุด / โฟลเดอร์">
+        <button class="primary" id="pdfBook">＋ เปิด PDF เป็นสมุด</button>
+      </div>
+      <div id="resume" hidden><span class="mini"></span><div><small>ทำต่อจากครั้งก่อน</small><strong></strong><small id="locationNote"></small></div><button class="primary">ทำต่อ ↗</button></div>
+      <div class="shelfhead"><h2>ชั้นสมุด</h2><small role="status" id="total"></small><button id="layout">รายการ</button></div>
       <form id="newbook">
         <input
           id="title"
@@ -49,6 +50,8 @@
         ><button type="button" id="restore">เปิดไฟล์สำรอง</button>
       </form>
       <div id="books"></div>
+      <div class="shelfhead"><button hidden id="sample5">＋ เปิดสมุดตัวอย่าง 5 หน้า</button><button id="install" hidden>ติดตั้งเป็นแอป</button><small class="availability">เตรียมเปิดออฟไลน์…</small></div>
+      <small>เก็บในเบราว์เซอร์นี้ ไม่ส่งให้ครูอัตโนมัติ · สำรองไฟล์ .fusco ก่อนย้ายเครื่องหรือล้างข้อมูล</small>
     </section>
     <main hidden>
       <div id="toolrow">

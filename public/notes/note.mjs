@@ -134,6 +134,14 @@ async function library() {
   host.replaceChildren();
   el("query").value = "";
   const list = await db.books.orderBy("updated").reverse().toArray();
+  const recent=list.find(b=>b.id===pref("last"))||list[0];
+  el("resume").hidden=!recent;
+  if(recent){
+    $("#resume strong").textContent=recent.name;
+    $("#resume .mini").style.backgroundColor=recent.cover;
+    el("locationNote").textContent="หน้า "+(recent.i+1)+" จาก "+recent.pages.length;
+    $("#resume button").onclick=()=>open(recent.id);
+  }
   const folders = new Map();
   for (let name of new Set(list.map((b) => b.folder))) {
     let parent = host,
@@ -157,7 +165,8 @@ async function library() {
     for (const b of list.filter((b) => b.folder === name)) {
       const a = document.createElement("article");
       parent.append(a);
-      a.dataset.path = name;
+      a.dataset.path = (name||"")+" "+b.name;
+      a.dataset.key=b.id;
       const cover = button(a, b.name, () => open(b.id));
       cover.style.backgroundColor = b.cover;
       if (b.art)
@@ -174,7 +183,14 @@ async function library() {
           reader.readAsDataURL(file);
         }),
       );
-      change.style.display = "block";
+      change.className="art";
+      const star=button(a,"☆",()=>{
+        const key="star."+b.id;
+        keep(key,pref(key)==="1"?"0":"1");
+        filterBooks();
+      });
+      star.className="pin";
+      star.setAttribute("aria-label","รายการโปรด "+b.name);
       button(a, b.pages.length + " หน้า · แก้ชื่อ/ย้าย", async () => {
         let t = prompt("ชื่อสมุด", b.name);
         if (!t) return;
@@ -187,6 +203,7 @@ async function library() {
       });
     }
   }
+  filterBooks();
 }
 el("newbook").onsubmit = async (e) => {
   e.preventDefault();
@@ -221,6 +238,7 @@ async function open(key) {
   if (loading) return;
   if(await leave()===false)return;
   B = await db.books.get(key);
+  keep("last",key);
   tabs.set(key, B.name);
   el("tabs").replaceChildren();
   function tabBar(){
@@ -1412,13 +1430,37 @@ el("noInvert10").onchange=()=>{
 };
 el("noInvert10").onchange();
 study({book:()=>B,page,render,extract,outline:outlinePDF,backup:backupData,restore:restoreBook,dest:labDest});
-el("query").oninput = () => {
-  for (const folder of document.querySelectorAll("details")) folder.open = true;
-  for (let a of document.querySelectorAll("article"))
-    a.hidden = !(a.dataset.path + " " + a.textContent)
-      .toLowerCase()
-      .includes(el("query").value.toLowerCase());
-};
+function pref(key){try{return localStorage.getItem("fusco.shelf."+key)}catch{return null}}
+function keep(key,value){try{localStorage.setItem("fusco.shelf."+key,value)}catch{alert("บันทึกการตั้งค่าไม่ได้")}}
+function filterBooks(){
+  const q=el("query").value.trim().toLowerCase();
+  const stars=el("starBooks").getAttribute("aria-pressed")==="true";
+  let count=0;
+  for(const card of document.querySelectorAll("#books article")){
+    const saved=pref("star."+card.dataset.key)==="1";
+    const pin=card.querySelector(".pin");
+    pin.textContent=saved?"★":"☆";
+    pin.setAttribute("aria-pressed",String(saved));
+    card.hidden=(stars&&!saved)||!card.dataset.path.toLowerCase().includes(q);
+    if(!card.hidden)count++;
+  }
+  for(const folder of document.querySelectorAll("#books details")){
+    folder.hidden=!folder.querySelector("article:not([hidden])");
+    if(q||stars)folder.open=true;
+  }
+  el("total").textContent=count?count+" เล่ม":q?"ไม่พบสมุด":stars?"แตะ ☆ บนปกเพื่อเพิ่มรายการโปรด":"เริ่มจากสมุดใหม่หรือเปิด PDF";
+  el("resume").hidden=!!q||stars||!count;
+  const list=pref("layout")==="list";
+  el("books").classList.toggle("rows",list);
+  el("layout").textContent=list?"ดูเป็นปก":"ดูเป็นรายการ";
+}
+for(const key of ["allBooks","starBooks"])on(key,()=>{
+  for(const k of ["allBooks","starBooks"])el(k).setAttribute("aria-pressed",String(k===key));
+  el("query").value="";
+  filterBooks();
+});
+on("layout",()=>{keep("layout",pref("layout")==="list"?"grid":"list");filterBooks()});
+el("query").oninput=filterBooks;
 await document.fonts.load("16px Thai");
 const lesson=/^#lesson=([A-Z2-9]{6})\/([0-9a-f]{16})$/.exec(location.hash);
 if(window.parent!==window){
