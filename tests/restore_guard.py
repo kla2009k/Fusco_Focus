@@ -79,7 +79,7 @@ def check_valid(browser, origin):
     page = context.new_page()
     page.set_default_timeout(6000)
     page.goto(origin + "/notes/")
-    page.wait_for_selector("#title")
+    page.wait_for_selector("#create")
     dialogs = []
     upload(page, fixture([page_data := globals()["page"]("page-one"), globals()["page"]("page-two")]), dialogs)
     page.wait_for_selector("#live")
@@ -95,7 +95,7 @@ def check_duplicate(browser, origin, accepted):
     page = context.new_page()
     page.set_default_timeout(6000)
     page.goto(origin + "/notes/")
-    page.wait_for_selector("#title")
+    page.wait_for_selector("#create")
     dialogs = []
     upload(page, fixture([globals()["page"]("same-page"), globals()["page"]("same-page")]), dialogs)
     rows = books(page)
@@ -107,7 +107,7 @@ def check_duplicate(browser, origin, accepted):
     else:
         assert dialogs and "เปิดไฟล์ไม่สำเร็จ" in dialogs[0], dialogs
         assert rows == [], rows
-        assert page.locator("#title").is_visible()
+        assert page.locator("#create").is_visible()
         print("PASS duplicate page IDs rejected before import")
     context.close()
 
@@ -116,7 +116,7 @@ def check_bad_shape(browser, origin):
     context = browser.new_context()
     page = context.new_page()
     page.goto(origin + "/notes/")
-    page.wait_for_selector("#title")
+    page.wait_for_selector("#create")
     dialogs = []
     # An array is an object in JavaScript, so this catches weak property-only checks.
     upload(page, fixture([[]]), dialogs)

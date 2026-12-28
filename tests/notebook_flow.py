@@ -13,11 +13,11 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  b=pw.chromium.launch();url='http://127.0.0.1:'+str(srv.server_port);app=url+'/notes/'
  errors=[]
  def start(c):
-  p=c.new_page();p.set_default_timeout(6000);p.on('pageerror',lambda e:errors.append(str(e)));p.goto(app);p.wait_for_selector('#title');return p
+  p=c.new_page();p.set_default_timeout(6000);p.on('pageerror',lambda e:errors.append(str(e)));p.goto(app);p.wait_for_selector('#create');return p
  def ready(p):
   p.wait_for_selector('#live');p.wait_for_selector("#share:enabled",state="attached");p.wait_for_timeout(320)
  def new(p):
-  p.fill('#title','แคลคูลัส ๑ • การทบทวน');p.click('#newbook button.primary');ready(p)
+  p.click('#create');p.fill('#title','แคลคูลัส ๑ • การทบทวน');p.click('#newbook button.primary');ready(p)
  def openbook(p):
   p.locator('article button').first.click();ready(p)
  def draw(p):
@@ -91,7 +91,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  c=b.new_context();a=start(c);bad=json.loads(f.read_text('utf8'));bad['b']['pages'][0]['pdf']='nonexistent';badfile=Path(tmp)/'bad.fusco';badfile.write_text(json.dumps(bad),'utf8')
  importfile(a,badfile);assert db(a)==[];print('PASS missing PDF did not enter library')
  importfile(a,f);ready(a);assert db(a)==[[1]];draw(a);a.reload();openbook(a);assert db(a)==[[2]];print('PASS restore edit reload')
- a.click('#home');a.wait_for_selector('#title');a.click('#sample5');ready(a);a.screenshot(path=ev/'editor.png')
+ a.click('#home');a.wait_for_selector('#create');a.click('#sample5');ready(a);a.screenshot(path=ev/'editor.png')
  with a.expect_download() as dl:a.click('#backup')
  sample=Path(tmp)/'sample.fusco';dl.value.save_as(sample);assert len(json.loads(sample.read_text('utf8'))['b']['pages'])==5
  print('PASS demo PDF pages + backup')
@@ -121,9 +121,9 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
   assert p.evaluate(r'''async()=>{let c=await caches.open((await caches.keys()).find(k=>k.startsWith("fusco-unified-")));return (await c.keys()).every(r=>!/^\/(api|student|teacher|join|classroom)/.test(new URL(r.url).pathname))}''')
   c.set_offline(True);p.reload();
   p.click('.join');p.wait_for_selector('h2:has-text("ห้องเรียนต้อง")');p.goto(url);
-  p.click('a[href="/notes/"]');p.wait_for_selector('#title')
+  p.click('a[href="/notes/"]');p.wait_for_selector('#create')
   p.screenshot(path=ev/f'library-{w}.png',full_page=True)
-  assert p.locator('#title').bounding_box()['width']>140
+  p.click('#create');assert p.locator('#title').bounding_box()['width']>140;p.click('#cancelNew')
   print(w,'offline library width',p.evaluate('document.documentElement.scrollWidth'))
   p.click('#sample5');ready(p);assert len(db(p)[0])==5
   p.screenshot(path=ev/f'demo-{w}.png')

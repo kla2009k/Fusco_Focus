@@ -16,25 +16,24 @@
   <link rel="stylesheet" href="/app.css"><script src="/install.js"></script><link rel="stylesheet" href="paper.css"><body>
 <div id="rescue" hidden role="alert"><strong></strong><br>เก็บสำเนานี้ก่อนโหลดหน้าใหม่ แล้วเปิดไฟล์สำรองเป็นสมุดแยก<br><button type="button">ดาวน์โหลดสำเนา .fusco</button></div>
     <header>
-      <a href="/">Fusco<span>.</span></a
+      <a id="noteBrand" href="/notes/" aria-label="Fusco · กลับชั้นสมุด">Fusco<span>.</span></a
       ><button id="home">สมุด</button>
       <div id="tabs"></div>
       <a id="roomLink" href="/" hidden>ห้องเรียน</a><small id="status">ในเครื่องนี้</small><button id="full">⛶</button>
     </header>
     <section id="library" hidden>
       <div id="rail">
-        <a id="back5" href="/">Fusco<span>.</span></a>
-        <button id="allBooks" aria-pressed="true">▤　สมุด</button>
-        <a href="/classroom">▱　ห้องเรียน</a>
-        <button id="starBooks" aria-pressed="false">☆　รายการโปรด</button>
-        <button data-switch>มืด</button>
-      </div>
-      <div class="shelfhead"><h1>สมุดของฉัน</h1>
-        <input type="search" id="query" aria-label="ค้นหาสมุด" placeholder="ค้นหาสมุด / โฟลเดอร์">
-        <button class="primary" id="pdfBook">＋ เปิด PDF เป็นสมุด</button>
-      </div>
-      <div id="resume" hidden><span class="mini"></span><div><small>ทำต่อจากครั้งก่อน</small><strong></strong><small id="locationNote"></small></div><button class="primary">ทำต่อ ↗</button></div>
-      <div class="shelfhead"><h2>ชั้นสมุด</h2><small role="status" id="total"></small><button id="layout">รายการ</button></div>
+<a id="back5" href="/notes/"><svg viewBox="0 0 36 36"><rect width="36" height="36" rx="10" fill="#165dc3"/><path fill="white" d="M9 8H29L25 13H15V17H24L20 22H15V28H9Z"/></svg>fusco</a>
+<button id="allBooks" aria-pressed="true" data-ic="book">สมุด</button>
+<a href="/classroom" data-ic="room">ห้องเรียน</a>
+<button id="starBooks" aria-pressed="false" data-ic="star">รายการโปรด</button>
+<button id="settingsOpen" data-ic="moon">ตั้งค่า</button>
+<div id="subjects"></div></div>
+<div class="shelfhead top"><h1>สมุดของฉัน</h1><label data-ic="search"><input type="search" id="query" aria-label="ค้นหาสมุด" placeholder="ค้นหาสมุด"></label><button id="create" class="primary" data-ic="plus">สมุดใหม่</button></div>
+<div id="continueBlock" hidden><h2>ทำต่อจากครั้งก่อน</h2><div id="resume"><span class="mini"></span><div><small id="subjectNote"></small><strong></strong><small id="locationNote"></small></div><button class="primary" data-ic="pen">ทำต่อ</button></div></div>
+<div class="shelfhead"><h2>ชั้นสมุด</h2><small role="status" id="total"></small></div>
+<dialog id="prefs"><h2>ตั้งค่า</h2><button data-switch>มืด</button><button id="layout">รายการ</button><form method="dialog"><button>ปิด</button></form></dialog>
+<dialog id="make"><h2>สมุดใหม่</h2>
       <form id="newbook">
         <input
           id="title"
@@ -47,11 +46,12 @@
           value="#185598"
           title="สีปก"
         /><button class="primary">＋ สร้างสมุด</button
-        ><button type="button" id="restore">เปิดไฟล์สำรอง</button>
+        ><button type="button" id="cancelNew">ยกเลิก</button>
       </form>
-      <div id="books"></div>
+      </dialog><div id="empty" hidden><h2>สมุดเล่มแรกของคุณ</h2><p>เริ่มจากกระดาษเปล่าด้วยปุ่ม “สมุดใหม่” หรือเปิดใบงาน PDF ด้านล่าง</p></div><div id="books"></div>
+<div class="shelfhead imports"><button class="primary" id="pdfBook">เปิด PDF เป็นสมุด</button><button id="restore">เปิดไฟล์สำรอง</button></div>
       <div class="shelfhead"><button hidden id="sample5">＋ เปิดสมุดตัวอย่าง 5 หน้า</button><button id="install" hidden>ติดตั้งเป็นแอป</button><small class="availability">เตรียมเปิดออฟไลน์…</small></div>
-      <small>เก็บในเบราว์เซอร์นี้ ไม่ส่งให้ครูอัตโนมัติ · สำรองไฟล์ .fusco ก่อนย้ายเครื่องหรือล้างข้อมูล</small>
+      <small><a href="/">หน้าแรก Fusco</a> · เก็บในเบราว์เซอร์นี้ ไม่ส่งให้ครูอัตโนมัติ · สำรองไฟล์ .fusco ก่อนย้ายเครื่องหรือล้างข้อมูล</small>
     </section>
     <main hidden>
       <div id="toolrow">

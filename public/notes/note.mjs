@@ -125,6 +125,22 @@ async function checkpoint() {
   let keys = await db.versions.where("book").equals(b.id).primaryKeys();
   if (keys.length > 10) await db.versions.bulkDelete(keys.slice(0, -10));
 }
+const paths={book:'M3 4h7l2 2 2-2h7v16h-7l-2 1-2-1H3zM12 6v15',room:'M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 8v9',star:'M12 2l3 7 7 1-5 5 1 7-6-4-6 4 1-7-5-5 7-1z',search:'M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0',plus:'M12 4v16M4 12h16',back:'M15 5l-7 7 7 7',moon:'M21 15A9 9 0 0 1 9 3a9 9 0 1 0 12 12z',pen:'M3 21l2-6L17 3q4-2 4 4L9 19zM14 6l4 4M5 15l4 4',mark:'M5 16l-2 5 5-2M5 16l4 4 5-5-4-4zM10 11l8-9 5 5-9 8M12 22h10',erase:'M3 14L14 3q1-1 2 0l6 6-12 12H8l-5-5zM8 9l8 8M9 21h12',hand:'M6 12V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v9q0 7-6 7H9l-7-9q0-3 4 0z',undo:'M9 5L3 11l6 6M3 11h12q6 0 6 8',redo:'M15 5l6 6-6 6M21 11H9q-6 0-6 8',minus:'M4 12h16',down:'M12 3v13m-5-5 5 5 5-5M3 17v4h18v-4'}
+const ic=k=>'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+paths[k]+'"/></svg>';
+function art(j){let k=j%6
+return '<svg viewBox="0 0 180 235" fill="none" preserveAspectRatio="none">'+Array.from({length:16},(_,i)=>'<path stroke="white" opacity="'+(.24+i*.031)+'" d="'+[
+'M-10 '+(180+i*4)+' Q90 '+(15+i*9)+' 195 '+(156-i*3),
+'M-10 '+(90+i*6)+' C60 230 120 '+(40+i*6)+' 195 154',
+'M'+(10+i*11)+' 235l-52-64 92-82 90 110',
+'M-10 '+(120+i*6)+' q70 60 120 0t110 0',
+'M30 180a'+(i*6+10)+' '+(i*3+10)+' -35 1 1 108 -48',
+'M0 '+(90+i*7)+'L90 '+(200-i*6)+' 180 '+(80+i*8)][k]+'"/>').join('')+'</svg>'}
+
+const palette=["#185598","#177367","#663980","#a34535","#805219","#394358"];
+for(const e of document.querySelectorAll("[data-ic]"))e.insertAdjacentHTML("afterbegin",ic(e.dataset.ic));
+on("create",()=>{el("make").showModal();el("title").focus()});
+on("cancelNew",()=>el("make").close());
+on("settingsOpen",()=>el("prefs").showModal());
 async function library() {
   await lastSave;
   el("library").hidden = false;
@@ -134,9 +150,17 @@ async function library() {
   host.replaceChildren();
   el("query").value = "";
   const list = await db.books.orderBy("updated").reverse().toArray();
+  el("subjects").replaceChildren();
+  if(list.length)el("subjects").innerHTML="<small>สมุดล่าสุด</small>";
+  for(const b of list.slice(0,6)){
+    const link=button(el("subjects"),b.name,()=>open(b.id));
+    const dot=document.createElement("i");dot.style.backgroundColor=b.cover;link.prepend(dot);
+  }
+  el("cover").value=palette[list.length%6];
   const recent=list.find(b=>b.id===pref("last"))||list[0];
-  el("resume").hidden=!recent;
+  el("continueBlock").hidden=!recent;
   if(recent){
+    el("subjectNote").textContent=recent.folder||"สมุดของฉัน";
     $("#resume strong").textContent=recent.name;
     $("#resume .mini").style.backgroundColor=recent.cover;
     el("locationNote").textContent="หน้า "+(recent.i+1)+" จาก "+recent.pages.length;
@@ -156,6 +180,7 @@ async function library() {
           caption = document.createElement("summary");
         node.open = true;
         caption.textContent = part;
+        if(!name)node.className="unfiled";
         node.append(caption);
         parent.append(node);
         folders.set(key, node);
@@ -164,15 +189,28 @@ async function library() {
     }
     for (const b of list.filter((b) => b.folder === name)) {
       const a = document.createElement("article");
-      parent.append(a);
+      let shelf=parent.querySelector(":scope > .shelfGrid");
+      if(!shelf){shelf=document.createElement("div");shelf.className="shelfGrid";parent.append(shelf)}
+      shelf.append(a);
       a.dataset.path = (name||"")+" "+b.name;
       a.dataset.key=b.id;
       const cover = button(a, b.name, () => open(b.id));
       cover.style.backgroundColor = b.cover;
+      const idx=palette.indexOf(b.cover.toLowerCase());
+      const motif=idx<0?Array.from(b.id).reduce((v,c)=>v+c.charCodeAt(0),0)%6:idx;
+      cover.replaceChildren();
+      if(!b.art)cover.insertAdjacentHTML("afterbegin",art(motif));
+      const caption=document.createElement("em");caption.textContent=b.name;cover.append(caption);
+      const tag=document.createElement("i");tag.textContent="F / "+String(motif+1).padStart(2,"0");cover.append(tag);
+      const title=button(a,b.name,()=>open(b.id));title.className="bookTitle";
+      const meta=document.createElement("small");meta.textContent=b.pages.length+" หน้า";a.append(meta);
+      const menu=document.createElement("details");menu.className="manage";
+      menu.innerHTML='<summary aria-label="จัดการสมุด">•••</summary>';a.append(menu);
+
       if (b.art)
         cover.style.backgroundImage =
           "linear-gradient(#0002,#0007),url(" + b.art + ")";
-      const change = button(a, "รูปปก", () =>
+      const change = button(menu, "รูปปก", () =>
         pick("image/png,image/jpeg,image/webp", (file) => {
           let reader = new FileReader();
           reader.onload = async () => {
@@ -191,7 +229,7 @@ async function library() {
       });
       star.className="pin";
       star.setAttribute("aria-label","รายการโปรด "+b.name);
-      button(a, b.pages.length + " หน้า · แก้ชื่อ/ย้าย", async () => {
+      button(menu, b.pages.length + " หน้า · แก้ชื่อ/ย้าย", async () => {
         let t = prompt("ชื่อสมุด", b.name);
         if (!t) return;
         b.name = t;
@@ -217,6 +255,7 @@ el("newbook").onsubmit = async (e) => {
     updated: Date.now(),
   };
   await db.books.add(b);
+  el("make").close();el("newbook").reset();
   open(b.id);
 };
 async function leave() {
@@ -229,6 +268,16 @@ async function leave() {
     B = null;
     P = null;
   }
+}
+if (window.parent === window) {
+  on("noteBrand", event => {
+    event.preventDefault();
+    el("home").click();
+  });
+  if (!labDest) on("back5", event => {
+    event.preventDefault();
+    el("allBooks").click();
+  });
 }
 on("home", async () => {
   if(loading||await leave()===false)return;
@@ -1439,17 +1488,18 @@ function filterBooks(){
   for(const card of document.querySelectorAll("#books article")){
     const saved=pref("star."+card.dataset.key)==="1";
     const pin=card.querySelector(".pin");
-    pin.textContent=saved?"★":"☆";
+    pin.innerHTML=ic("star");
     pin.setAttribute("aria-pressed",String(saved));
     card.hidden=(stars&&!saved)||!card.dataset.path.toLowerCase().includes(q);
     if(!card.hidden)count++;
   }
-  for(const folder of document.querySelectorAll("#books details")){
+  for(const folder of document.querySelectorAll("#books details:not(.manage)")){
     folder.hidden=!folder.querySelector("article:not([hidden])");
     if(q||stars)folder.open=true;
   }
-  el("total").textContent=count?count+" เล่ม":q?"ไม่พบสมุด":stars?"แตะ ☆ บนปกเพื่อเพิ่มรายการโปรด":"เริ่มจากสมุดใหม่หรือเปิด PDF";
-  el("resume").hidden=!!q||stars||!count;
+  el("empty").hidden=!!q||stars||!!count;
+  el("total").textContent=count?count+" เล่ม":q?"ไม่พบสมุด":stars?"แตะ ☆ บนปกเพื่อเพิ่มรายการโปรด":"0 เล่ม";
+  el("continueBlock").hidden=!!q||stars||!count;
   const list=pref("layout")==="list";
   el("books").classList.toggle("rows",list);
   el("layout").textContent=list?"ดูเป็นปก":"ดูเป็นรายการ";

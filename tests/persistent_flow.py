@@ -13,11 +13,11 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  b=pw.chromium.launch();url='http://127.0.0.1:'+str(srv.server_port);app=url+'/notes/'
  errors=[]
  def start(c):
-  p=c.new_page();p.set_default_timeout(6000);p.on('pageerror',lambda e:errors.append(str(e)));p.goto(app);p.wait_for_selector('#title');return p
+  p=c.new_page();p.set_default_timeout(6000);p.on('pageerror',lambda e:errors.append(str(e)));p.goto(app);p.wait_for_selector('#create');return p
  def ready(p):
   p.wait_for_selector('#live');p.wait_for_selector("#share:enabled",state="attached");p.wait_for_timeout(320)
  def new(p):
-  p.fill('#title','แคลคูลัส ๑ • การทบทวน');p.click('#newbook button.primary');ready(p)
+  p.click('#create');p.fill('#title','แคลคูลัส ๑ • การทบทวน');p.click('#newbook button.primary');ready(p)
  def openbook(p):
   p.locator('article button').first.click();ready(p)
  def draw(p):
@@ -46,7 +46,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
    if not i:a.mouse.down()
   a.mouse.up()
  def home():
-  a.click('#home');a.wait_for_selector('#title')
+  a.click('#home');a.wait_for_selector('#create')
  def pdfbook(name):
   with a.expect_file_chooser() as fc:a.click('#pdfBook')
   fc.value.set_files(str(out/'inputs'/name));ready(a)
@@ -97,7 +97,7 @@ with sync_playwright() as pw,tempfile.TemporaryDirectory() as tmp:
  await d.table('books').count();start();await Dexie.waitFor(new Promise(r=>window.releaseSave=r),5000)
  }).then(()=>d.close())})}""")
  line((45,65),(135,78));a.click('#home');a.wait_for_timeout(100)
- assert a.is_visible('#live');a.evaluate("releaseSave()");a.wait_for_selector('#title')
+ assert a.is_visible('#live');a.evaluate("releaseSave()");a.wait_for_selector('#create')
  a.locator('article button').filter(has_text='Physics').first.click();ready(a)
  assert take('B-wait.fusco')['b']['pages']==bdata['b']['pages'];home()
  a.locator('article button').filter(has_text='Calculus').first.click();ready(a)
