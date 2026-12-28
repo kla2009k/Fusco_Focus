@@ -80,3 +80,21 @@ body #status5{overflow-wrap:anywhere}
 .pdfSlot>canvas{display:block;width:100%;height:100%;pointer-events:none}
 body.night:not(.paperLight) .pdfSlot>canvas{filter:invert(.93) hue-rotate(180deg)}
 #position12{white-space:nowrap;font-variant-numeric:tabular-nums;padding:0 6px}
+
+:root:not([data-theme=dark]){--accent:#165dc3;--text:#172640;--soft:#f5f7fb;--muted:#566780;--solid:#155abb;--desk:#e7ebf1;--active:#e4efff}
+body:has(#library[hidden]) header{background:#16498c;color:white}
+body:has(#library[hidden]) header :is(a,span,#status,button){background:transparent;color:white;border-color:#ffffff40}
+body:has(#library[hidden]) header button:is(:hover,.active){background:#ffffff30}
+body #newbook{background:var(--soft);border-radius:14px;padding:16px}
+body #library #query{background:var(--soft);min-height:44px;border-radius:10px}
+body #library article{vertical-align:top}
+body #library article>button:first-child{position:relative;overflow:hidden;display:flex;align-items:flex-start;text-align:left;padding:22px 12px;font-size:18px;font-weight:700;box-shadow:0 5px 10px #13284820;border-radius:4px 11px 11px 4px;border-left:7px solid #0002;text-shadow:0 1px 4px #0007}
+body #library article>button:first-child:not([style*="background-image"])::after{content:"";position:absolute;left:-35%;top:50%;width:180%;height:80%;transform:rotate(-17deg);background:repeating-radial-gradient(ellipse at 50% 100%,transparent 0 6px,#ffffff66 7px,transparent 8px);pointer-events:none}
+body #library article>button:not(:first-child){color:var(--muted);border:none;font-size:13px}
+body #tools button.active{color:var(--accent);background:var(--active)}
+@media(min-width:960px){
+body #library{padding-left:240px;position:relative;min-height:70vh}
+body #library>p:first-child{position:absolute;inset:0 auto 0 0;background:var(--soft);width:208px;padding:28px 16px;margin:0}
+body #library>p:first-child a{display:block;padding:12px;text-decoration:none;border-radius:10px}
+body #library>p:first-child a:hover{background:var(--active)}
+}
